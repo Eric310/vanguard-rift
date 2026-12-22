@@ -86,6 +86,12 @@ let pointerOnCanvas = false;
 let mouseSteer = localStorage.getItem("vr-mouse-steer") !== "0";
 let smoothSteerX = 0;
 let smoothSteerY = 0;
+let cockpitDraggingLook = false;
+let cockpitLookLastX = 0;
+let cockpitLookLastY = 0;
+let cockpitLookYawDeg = 0;
+let cockpitLookPitchDeg = 0;
+let cockpitBoostPulseUntil = 0;
 let wheelThrottleDelta = 0;
 window.addEventListener("wheel", (e) => { if (modalOpen()) return; wheelThrottleDelta += e.deltaY < 0 ? 1 : -1; }, { passive: true });
 let lastSteerAt = performance.now();
@@ -101,7 +107,7 @@ function syncCamLabel() {
   camBtn.textContent = cameraMode === "bird" ? "CAM: BIRD'S EYE" : cameraMode === "cockpit" ? "CAM: COCKPIT" : cameraMode === "interior" ? "CAM: INTERIOR" : "CAM: CHASE";
   renderer.setCameraMode(cameraMode === "interior" ? "chase" : cameraMode);
   const canopy = document.getElementById("cockpit-frame");
-  if (canopy) canopy.classList.toggle("hidden", cameraMode !== "cockpit");
+  if (canopy) canopy.classList.add("hidden");
 }
 
 function toggleCamera() {
@@ -374,7 +380,6 @@ function renderMissions() {
   renderMissionList(document.getElementById("dock-missions"), mode !== "coop" || (lobby && net.playerId === lobby.hostId));
 }
 
-const STATIC_HOST = /github\.io$/i.test(location.hostname) || location.protocol === "file:";
 function loadLocalMissions() {
   try { return JSON.parse(localStorage.getItem("vr_static_missions") || "[]") || []; } catch { return []; }
 }
@@ -384,13 +389,13 @@ function saveLocalMissions(list) {
 
 async function refreshMissions() {
   try {
-    const res = await fetch(STATIC_HOST ? "./missions.json" : "./missions.json");
+    const res = await fetch("./missions.json");
     if (res.ok) {
       const data = await res.json();
-      const base = Array.isArray(data.missions) ? data.missions : [];
+      const baseList = Array.isArray(data.missions) ? data.missions : [];
       const local = loadLocalMissions();
-      const seen = new Set(base.map((m) => m.id));
-      missions = [...base, ...local.filter((m) => !seen.has(m.id))];
+      const seen = new Set(baseList.map((m) => m.id));
+      missions = [...baseList, ...local.filter((m) => !seen.has(m.id))];
     } else {
       missions = loadLocalMissions();
     }
@@ -515,15 +520,15 @@ function mouseSteerAxes() {
   const now = performance.now();
   const dt = Math.min(0.05, Math.max(0, (now - lastSteerAt) / 1000));
   lastSteerAt = now;
-  const blend = 1 - Math.exp(-dt * 10);
+  const blend = 1 - Math.exp(-dt * 32);
   const state = flightState();
-  const flying = state && (mode === "solo" || mode === "coop") && state.phase !== "eva" && cameraMode !== "interior" && !modalOpen() && pointerOnCanvas;
+  const flying = state && (mode === "solo" || mode === "coop") && state.phase !== "eva" && !cockpitDraggingLook && !modalOpen() && pointerOnCanvas;
   if (!mouseSteer || !flying) {
     smoothSteerX += (0 - smoothSteerX) * Math.max(blend, 0.35);
     smoothSteerY += (0 - smoothSteerY) * Math.max(blend, 0.35);
     return { steerX: 0, steerY: 0 };
   }
-  const dead = 0.08;
+  const dead = 0.02;
   const norm = (v) => (Math.abs(v) < dead ? 0 : Math.sign(v) * ((Math.abs(v) - dead) / (1 - dead)));
   const wantX = Math.max(-1, Math.min(1, norm(aimX)));
   const wantY = Math.max(-1, Math.min(1, norm(aimY)));
@@ -596,7 +601,7 @@ function currentInput() {
     left: keys.has("KeyA") || keys.has("ArrowLeft"),
     right: keys.has("KeyD") || keys.has("ArrowRight"),
     fire: !eva && keys.has("Space") && !autoFire,
-    dash: keys.has("ShiftLeft") || keys.has("ShiftRight") || pad.dash,
+    dash: keys.has("ShiftLeft") || keys.has("ShiftRight") || pad.dash || performance.now() < cockpitBoostPulseUntil,
     nova: !eva && keys.has("KeyB"),
     antiGrav: !gravityOn,
     scan: keys.has("KeyR") || scanHeld,
@@ -1475,8 +1480,83 @@ function trackPointer(e) {
     evaLook = 0;
   }
 }
-window.addEventListener("pointermove", trackPointer);
-window.addEventListener("pointerdown", trackPointer);
+function applyCockpitLookDeg(yawDeg, pitchDeg) {
+  cockpitLookYawDeg = Math.max(-60, Math.min(60, yawDeg));
+  cockpitLookPitchDeg = Math.max(-30, Math.min(30, pitchDeg));
+  if (renderer.setCockpitLook) {
+    renderer.setCockpitLook((cockpitLookYawDeg * Math.PI) / 180, (cockpitLookPitchDeg * Math.PI) / 180);
+  }
+}
+
+window.addEventListener("pointermove", (e) => {
+  trackPointer(e);
+  if (cameraMode === "cockpit" && cockpitDraggingLook) {
+    const dx = e.clientX - cockpitLookLastX;
+    const dy = e.clientY - cockpitLookLastY;
+    cockpitLookLastX = e.clientX;
+    cockpitLookLastY = e.clientY;
+    applyCockpitLookDeg(cockpitLookYawDeg - dx * 0.22, cockpitLookPitchDeg - dy * 0.16);
+    return;
+  }
+  if (cameraMode === "cockpit" && pointerOnCanvas && !modalOpen() && renderer.pickCockpitMFD) {
+    const hit = renderer.pickCockpitMFD(aimX, aimY);
+    renderer.setMFDHover(hit);
+    canvas.style.cursor = hit ? "pointer" : "";
+  } else if (renderer.setMFDHover) {
+    renderer.setMFDHover(null);
+  }
+});
+
+window.addEventListener("pointerdown", (e) => {
+  trackPointer(e);
+  if (cameraMode === "cockpit" && pointerOnCanvas && !modalOpen()) {
+    if (e.button === 2) {
+      cockpitDraggingLook = true;
+      cockpitLookLastX = e.clientX;
+      cockpitLookLastY = e.clientY;
+      return;
+    }
+    if (e.button === 0 && renderer.pickCockpitMFD) {
+      const hit = renderer.pickCockpitMFD(aimX, aimY);
+      if (hit) {
+        audio.ui();
+        if (hit === "MFD_Left") cockpitBoostPulseUntil = performance.now() + 2600;
+        else if (hit === "MFD_CenterLeft") renderer.cycleMFDRadarRange();
+        else if (hit === "MFD_CenterRight") toggleGravity();
+        else if (hit === "MFD_Right") renderer.cycleMFDTarget();
+      }
+    }
+  }
+});
+
+window.addEventListener("pointerup", (e) => {
+  if (e.button === 2) cockpitDraggingLook = false;
+});
+canvas.addEventListener("contextmenu", (e) => {
+  if (cameraMode === "cockpit") e.preventDefault();
+});
+canvas.addEventListener("dblclick", () => {
+  if (cameraMode === "cockpit") applyCockpitLookDeg(0, 0);
+});
+
+if (typeof window !== "undefined") {
+  window.__v15SetCockpitLook = (yawDeg, pitchDeg) => applyCockpitLookDeg(yawDeg, pitchDeg);
+  window.__v15SetCameraMode = (m) => { cameraMode = m; syncCamLabel(); };
+  window.__v15GetDebug = () => ({
+    cameraMode,
+    stageTime: world ? world.stageTime : 0,
+    phase: world ? world.phase : "",
+    mfdStats: renderer.getMFDStats ? renderer.getMFDStats() : {},
+    look: renderer.getCockpitLook ? renderer.getCockpitLook() : { yaw: 0, pitch: 0 },
+    bullets: world ? (world.bullets || []).length : 0,
+    me: world && world.players && world.players[0] ? {
+      x: world.players[0].x, y: world.players[0].y, z: world.players[0].z,
+      yaw: world.players[0].yaw, pitch: world.players[0].pitch,
+      speed: world.players[0].speed, throttle: world.players[0].throttle,
+      antiGrav: world.players[0].antiGrav,
+    } : null,
+  });
+}
 document.documentElement.addEventListener("pointerleave", () => {
   pointerOnCanvas = false;
 });
@@ -1500,6 +1580,7 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "KeyC" && !e.repeat && (mode === "solo" || mode === "coop")) toggleCamera();
   if (e.code === "KeyV" && !e.repeat && (mode === "solo" || mode === "coop") && !modalOpen()) toggleMouseSteer();
   if (e.code === "KeyG" && !e.repeat && (mode === "solo" || mode === "coop") && !modalOpen()) toggleGravity();
+  if (e.code === "Home" && cameraMode === "cockpit") applyCockpitLookDeg(0, 0);
   if (e.code === "KeyF" && !e.repeat) disarmWeapons();
   if (e.code === "Enter" && (mode === "solo" || mode === "coop")) {
     const state = mode === "solo" && world ? world : remoteState;

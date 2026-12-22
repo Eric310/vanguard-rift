@@ -22,6 +22,7 @@ import { isDyson, makeCollectorRing, makeDysonInterior, makeDysonSphere, updateD
 import { makeCommandPost, updateCommandPost } from "./command.js";
 import { createBackdrop } from "./backdrop.js";
 import { makeShipInterior, updateShipInterior, DECKS } from "./interior.js";
+import { createCockpitMFDs } from "./mfd.js";
 import { makeRefuelStation, makeRepairTarget } from "./stations.js";
 import { SOLAR_BODIES } from "./solar.js";
 
@@ -341,57 +342,41 @@ function holoScreen(title, accent) {
 
 function makeCockpitRig() {
   const g = new THREE.Group();
-  const frame = new THREE.MeshStandardMaterial({ color: 0x8ea0b2, map: hullMaterial(0xd5dee8).map, normalMap: hullMaterial(0xd5dee8).normalMap, roughness: 0.62, metalness: 0.38 });
-  const dark = darkMat();
-  const dash = new THREE.Mesh(flatPlate(2.15, 0.7, 0.12), frame);
-  dash.rotation.x = -0.78;
-  dash.position.set(0, -0.72, -1.02);
-  const left = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.038, 1.25, 10), frame);
-  left.position.set(-0.92, 0.08, -0.72);
-  left.rotation.z = 0.38;
-  const right = left.clone();
-  right.position.x = 0.92;
-  right.rotation.z = -0.38;
-  const brow = new THREE.Mesh(flatPlate(1.95, 0.1, 0.07), dark);
-  brow.position.set(0, 0.5, -0.78);
-  const railL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 1.15), frame);
-  railL.position.set(-1.02, 0.18, -0.55);
-  railL.rotation.y = 0.18;
-  const railR = railL.clone();
-  railR.position.x = 1.02;
-  railR.rotation.y = -0.18;
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.28), holoScreen("NAV", "#7af6ff"));
-  screen.position.set(0, -0.46, -0.78);
-  screen.rotation.x = -0.7;
-  screen.name = "holo";
-  const sideL = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.2), holoScreen("SYS", "#ffd27a"));
-  sideL.position.set(-0.7, -0.5, -0.82);
-  sideL.rotation.x = -0.62;
-  sideL.rotation.y = 0.42;
-  sideL.name = "holo";
-  const sideR = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.2), holoScreen("WPN", "#ff8a7a"));
-  sideR.position.set(0.7, -0.5, -0.82);
-  sideR.rotation.x = -0.62;
-  sideR.rotation.y = -0.42;
-  sideR.name = "holo";
-  const sill = new THREE.Mesh(flatPlate(2.3, 0.16, 0.1), frame);
-  sill.position.set(0, -0.9, -0.7);
-  const cheekL = new THREE.Mesh(flatPlate(0.22, 0.7, 0.08), frame);
-  cheekL.rotation.z = 0.9;
-  cheekL.position.set(-1.05, -0.42, -0.7);
-  const cheekR = cheekL.clone();
-  cheekR.rotation.z = -0.9;
-  cheekR.position.x = 1.05;
-  const lamp = new THREE.PointLight(0x9fe7ff, 0.35, 2.4);
-  lamp.position.set(0, -0.2, -0.5);
-  const fallback = new THREE.Group();
-  fallback.add(dash, left, right, brow, railL, railR, screen, sideL, sideR, sill, cheekL, cheekR);
-  g.add(fallback, lamp);
-  const warmFill = new THREE.PointLight(0xffcf94, 0.45, 3.2);
-  warmFill.position.set(0, 0.25, -0.45);
+  const mfd = createCockpitMFDs();
+  g.userData.mfd = mfd;
+  g.userData.mfdMeshes = [];
+
+  const planetBounce = new THREE.PointLight(0x55a8ff, 1.5, 4.6);
+  planetBounce.position.set(0, 0.38, -0.88);
+  g.add(planetBounce);
+  g.userData.planetBounce = planetBounce;
+
+  const mfdBounce = new THREE.PointLight(0x3fe0ff, 0.75, 2.4);
+  mfdBounce.position.set(0, -0.16, -0.62);
+  g.add(mfdBounce);
+  g.userData.mfdBounce = mfdBounce;
+
+  const warmFill = new THREE.PointLight(0xffdfb8, 0.65, 3.4);
+  warmFill.position.set(0, 0.28, 0.12);
   g.add(warmFill);
+
+  const sideFillL = new THREE.PointLight(0x7cc8ff, 0.35, 2.2);
+  sideFillL.position.set(-0.55, -0.05, -0.22);
+  const sideFillR = new THREE.PointLight(0x7cc8ff, 0.35, 2.2);
+  sideFillR.position.set(0.55, -0.05, -0.22);
+  g.add(sideFillL, sideFillR);
+
+  const fallback = new THREE.Group();
+  const fbDash = new THREE.Mesh(
+    new THREE.BoxGeometry(1.5, 0.3, 0.3),
+    new THREE.MeshStandardMaterial({ color: 0x1a222c, roughness: 0.5, metalness: 0.6 })
+  );
+  fbDash.position.set(0, -0.45, -0.95);
+  fallback.add(fbDash);
+  g.add(fallback);
+
   new GLTFLoader().load(
-    "./assets/models/vanguard_bridge_hd.glb",
+    "./assets/models/vanguard_bridge_hd.glb?v=1511",
     (gltf) => {
       const hd = gltf.scene;
       hd.traverse((o) => {
@@ -400,17 +385,27 @@ function makeCockpitRig() {
         for (const m of mats) {
           m.fog = false;
           if (m.map) m.map.colorSpace = THREE.SRGBColorSpace;
+          if (o.name === "CanopyGlass") {
+            m.transparent = true;
+            m.opacity = 0.045;
+            m.depthWrite = false;
+            m.roughness = 0.06;
+            m.metalness = 0.12;
+          }
           m.needsUpdate = true;
         }
       });
+      g.userData.mfdMeshes = mfd.bindToBridge(hd);
+      g.userData.flightStick = hd.getObjectByName("FlightStick") || null;
+      g.userData.throttleLever = hd.getObjectByName("ThrottleLever") || null;
       fallback.visible = false;
       g.add(hd);
       g.userData.blenderBridge = hd;
     },
     undefined,
-    () => {}
+    (err) => { console.warn("Cockpit GLB load failed:", err); }
   );
-  g.position.set(0, 0.0, 0);
+  g.position.set(0, 0, 0);
   return g;
 }
 
@@ -1036,7 +1031,19 @@ function buildScene(renderer, canvas, attempt) {
     boulderProto.add(bMesh);
   }
   const cockpitRig = makeCockpitRig();
-  camera.add(cockpitRig);
+  scene.add(cockpitRig);
+  let cockpitLookYaw = 0;
+  let cockpitLookPitch = 0;
+  let smoothLookYaw = 0;
+  let smoothLookPitch = 0;
+  const cockpitRaycaster = new THREE.Raycaster();
+  const PLANET_BOUNCE_COLORS = {
+    earth: 0x4aa8ff, moon: 0xc8d4e2, mars: 0xe86f3a, phobos: 0xb09884, deimos: 0xa89280,
+    jupiter: 0xe5b070, europa: 0xb8d8f0, io: 0xf0cc58, ganymede: 0xb8aa98, callisto: 0x8e8074,
+    saturn: 0xf2d694, titan: 0xe0a850, enceladus: 0xd8f0ff, uranus: 0x7ae2f0, neptune: 0x4678ff,
+    pluto: 0xd8b89e, mercury: 0xb8b0a6, venus: 0xf2c872, sun: 0xffd27a,
+    veyra: 0x8c6cff, nyx: 0x5c8aff, ravel: 0xff70a6, eddy: 0x4cffd0, cinder: 0xff6a3a, brim: 0xffb040,
+  };
   scene.add(camera);
   cockpitRig.visible = false;
   let bossMesh = null;
@@ -1293,6 +1300,33 @@ function buildScene(renderer, canvas, attempt) {
     },
     getCameraMode() {
       return cameraMode;
+    },
+    setCockpitLook(yawRad, pitchRad) {
+      cockpitLookYaw = Math.max(-1.05, Math.min(1.05, yawRad || 0));
+      cockpitLookPitch = Math.max(-0.53, Math.min(0.53, pitchRad || 0));
+    },
+    getCockpitLook() {
+      return { yaw: cockpitLookYaw, pitch: cockpitLookPitch };
+    },
+    pickCockpitMFD(ndcX, ndcY) {
+      if (cameraMode !== "cockpit" || !cockpitRig.visible) return null;
+      const list = cockpitRig.userData.mfdMeshes || [];
+      if (!list.length) return null;
+      cockpitRaycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
+      const hits = cockpitRaycaster.intersectObjects(list, false);
+      return hits.length ? (hits[0].object.userData.mfdName || hits[0].object.name) : null;
+    },
+    setMFDHover(name) {
+      if (cockpitRig.userData.mfd) cockpitRig.userData.mfd.setHover(name);
+    },
+    cycleMFDRadarRange() {
+      return cockpitRig.userData.mfd ? cockpitRig.userData.mfd.cycleRadarRange() : 280;
+    },
+    cycleMFDTarget() {
+      return cockpitRig.userData.mfd ? cockpitRig.userData.mfd.cycleTarget() : null;
+    },
+    getMFDStats() {
+      return cockpitRig.userData.mfd ? cockpitRig.userData.mfd.getStats() : {};
     },
     setEvaShot(mode) {
       evaShot = mode === "close" || mode === "wide" || mode === "walk" ? mode : "";
@@ -1611,7 +1645,20 @@ function buildScene(renderer, canvas, attempt) {
       if (me) {
         const r = ensureReticle();
         r.visible = state.phase !== "warp";
-        r.position.set(me.x - (me.aimX || 0) * 7, me.y + (me.aimY || 0) * 4.5, z + 28);
+        const rFree = state.phase === "stage" || state.phase === "briefing";
+        if (rFree) {
+          const rCp = Math.cos(me.pitch || 0);
+          const rFx = Math.sin(me.yaw || 0) * rCp, rFy = Math.sin(me.pitch || 0), rFz = Math.cos(me.yaw || 0) * rCp;
+          const rRx = -Math.cos(me.yaw || 0), rRz = Math.sin(me.yaw || 0);
+          const rUx = -Math.sin(me.yaw || 0) * Math.sin(me.pitch || 0), rUy = rCp, rUz = -Math.cos(me.yaw || 0) * Math.sin(me.pitch || 0);
+          r.position.set(
+            me.x + rFx * 32 + rRx * ((me.aimX || 0) * 5.5) + rUx * ((me.aimY || 0) * 3.8),
+            me.y + rFy * 32 + rUy * ((me.aimY || 0) * 3.8),
+            (me.z || 0) + rFz * 32 + rRz * ((me.aimX || 0) * 5.5) + rUz * ((me.aimY || 0) * 3.8)
+          );
+        } else {
+          r.position.set(me.x - (me.aimX || 0) * 7, me.y + (me.aimY || 0) * 4.5, z + 28);
+        }
         r.lookAt(camera.position);
         const shake = (state.shake || 0) * 0.35;
         const pull = state.boss ? 12.2 : 8.6;
@@ -1619,10 +1666,73 @@ function buildScene(renderer, canvas, attempt) {
         const cockpit = cameraMode === "cockpit" && state.phase !== "warp";
         cockpitRig.visible = cockpit;
         if (cockpit) {
-          camera.fov = 72;
-          camera.position.set(me.x, me.y + 0.42, z + 1.15);
-          camera.lookAt(me.x - (me.aimX || 0) * 4, me.y + 0.28 + (me.aimY || 0) * 2, z + 28);
+          const freeOrbitC = state.phase === "stage" || state.phase === "briefing";
+          const cYaw = freeOrbitC ? (me.yaw || 0) : 0;
+          const cPitch = freeOrbitC ? (me.pitch || 0) : 0;
+          const cBank = (me.bank || 0) * 0.55;
+          const cShipZ = freeOrbitC ? (me.z || 0) : z;
+          const cpC = Math.cos(cPitch);
+          const fwd = new THREE.Vector3(Math.sin(cYaw) * cpC, Math.sin(cPitch), Math.cos(cYaw) * cpC).normalize();
+          const upRef = new THREE.Vector3(0, 1, 0);
+          const basisM = new THREE.Matrix4().lookAt(new THREE.Vector3(0, 0, 0), fwd, upRef);
+          const shipQuat = new THREE.Quaternion().setFromRotationMatrix(basisM);
+          const bankQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -cBank);
+          shipQuat.multiply(bankQuat);
+
+          const pilotOrigin = new THREE.Vector3(me.x, me.y + 0.42, cShipZ);
+          cockpitRig.position.copy(pilotOrigin);
+          cockpitRig.quaternion.copy(shipQuat);
+
+          const lookAlpha = 1 - Math.exp(-Math.min(0.05, dt || 0.016) * 18);
+          smoothLookYaw += (cockpitLookYaw - smoothLookYaw) * lookAlpha;
+          smoothLookPitch += (cockpitLookPitch - smoothLookPitch) * lookAlpha;
+          const swayLocal = new THREE.Vector3(
+            -(me.bank || 0) * 0.032,
+            -((me.input && me.input.steerY) || 0) * 0.018,
+            (me.boosting ? 0.028 : 0) + (me.braking ? -0.022 : 0)
+          );
+          swayLocal.applyQuaternion(shipQuat);
+          camera.fov = 70;
+          camera.position.copy(pilotOrigin).add(swayLocal);
+          const lookQuat = new THREE.Quaternion().setFromEuler(
+            new THREE.Euler(smoothLookPitch, smoothLookYaw, 0, "YXZ")
+          );
+          camera.quaternion.copy(shipQuat).multiply(lookQuat);
           camera.updateProjectionMatrix();
+
+          const stick = cockpitRig.userData.flightStick;
+          if (stick) {
+            const stX = (me.input && me.input.steerX) || 0;
+            const stY = (me.input && me.input.steerY) || 0;
+            stick.rotation.x = -stY * 0.28;
+            stick.rotation.z = -stX * 0.30;
+          }
+          const thr = cockpitRig.userData.throttleLever;
+          if (thr) {
+            const tVal = me.throttle == null ? 0.45 : me.throttle;
+            thr.rotation.x = -(tVal - 0.5) * 0.52;
+          }
+
+          const pb = cockpitRig.userData.planetBounce;
+          if (pb) {
+            const bodies = ORBIT_LAYOUTS[state.sector || "earth"] || [];
+            let bestCol = PLANET_BOUNCE_COLORS[state.sector] || 0x55a8ff;
+            let bestD = Infinity;
+            for (const b of bodies) {
+              const d = Math.hypot(b.pos[0] - me.x, b.pos[1] - me.y, b.pos[2] - cShipZ);
+              if (d < bestD) {
+                bestD = d;
+                const key = (b.id || "").toLowerCase();
+                if (PLANET_BOUNCE_COLORS[key]) bestCol = PLANET_BOUNCE_COLORS[key];
+              }
+            }
+            pb.color.lerp(new THREE.Color(bestCol), 0.08);
+            pb.intensity = 1.45 + (me.boosting ? 0.25 : 0);
+          }
+
+          if (cockpitRig.userData.mfd) {
+            cockpitRig.userData.mfd.update(state, me, dt || 0.016, time);
+          }
         }
         camBlend += (wantBird - camBlend) * Math.min(1, dt * 3.2);
         const freeOrbit = state.phase === "stage" || state.phase === "briefing";

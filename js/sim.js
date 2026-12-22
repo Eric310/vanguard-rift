@@ -1475,9 +1475,9 @@ function updatePlayers(world, dt) {
       const steerPitch = keyPitch || (p.input.steerY || 0);
       const strafe = (p.input.strafeLeft ? 1 : 0) - (p.input.strafeRight ? 1 : 0);
 
-      p.yaw = wrapAngle(p.yaw + steerYaw * 2.15 * dt);
-      p.pitch = clamp(p.pitch + steerPitch * 1.55 * dt, -1.18, 1.18);
-      p.bank += (clamp(-steerYaw * 0.82 - strafe * 0.45, -0.92, 0.92) - (p.bank || 0)) * Math.min(1, dt * 8.5);
+      p.yaw = wrapAngle(p.yaw + steerYaw * 2.75 * dt);
+      p.pitch = clamp(p.pitch + steerPitch * 2.05 * dt, -1.18, 1.18);
+      p.bank += (clamp(-steerYaw * 0.82 - strafe * 0.45, -0.92, 0.92) - (p.bank || 0)) * Math.min(1, dt * 11.5);
 
       // Scale top & boost speed higher in outer Solar System & interstellar sectors while preserving fine low-speed/hover control
       const sec = world.sector || "earth";
@@ -2775,7 +2775,7 @@ function director(world, dt) {
       world.progress = clamp(have / world.objectiveNeed, 0, 1);
       return;
     }
-    world.progress = clamp(world.stageTime / 46, 0, 1);
+    world.progress = clamp(world.stageTime / 184, 0, 1);
     updateVoyage(world, dt);
     updateChain(world, dt, true);
     if (world.steps && world.steps.length && !world.chainDone) {
@@ -2792,28 +2792,28 @@ function director(world, dt) {
     }
     world.spawnAcc += dt;
     const interval = Math.max(0.38, 0.85 - world.stage * 0.06);
-    if (world.spawnAcc >= interval && world.stageTime < 44) {
+    if (world.spawnAcc >= interval && world.stageTime < 180) {
       world.spawnAcc = 0;
       const roll = world.rand();
       const x = (world.rand() - 0.5) * 16;
       const y = (world.rand() - 0.4) * 7;
       const z = world.z + 62 + world.rand() * 16;
       if (world.arena) spawnEnemy(world, roll < 0.55 ? "swarm" : roll < 0.82 ? "scout" : "warden", x, y, z, { faction: "alien" });
-      else if (world.stageTime < 12) spawnEnemy(world, "fighter", x, y, z);
+      else if (world.stageTime < 48) spawnEnemy(world, "fighter", x, y, z);
       else if (roll < 0.45) spawnEnemy(world, "fighter", x, y, z);
       else if (roll < 0.7) spawnEnemy(world, "interceptor", x, y, z);
       else if (roll < 0.86) spawnEnemy(world, "drone", x, y, z);
       else spawnEnemy(world, "gunship", x * 0.6, y, z);
-      world.wave = 1 + Math.min(4, (world.stageTime / 10) | 0);
+      world.wave = 1 + Math.min(4, (world.stageTime / 40) | 0);
     }
-    if (world.arena && world.stageTime >= 42) {
+    if (world.arena && world.stageTime >= 168) {
       world.phase = "clear";
       world.phaseTimer = 4;
       world.banner = "ARENA CLEAR  ·  OPEN GALAXY MAP";
       world.bannerTimer = 3.2;
       return;
     }
-    if (world.arena && world.stageTime >= 36 && !world.boss) {
+    if (world.arena && world.stageTime >= 144 && !world.boss) {
       world.phase = "warning";
       world.phaseTimer = 2.4;
       world.banner = "WARNING  ·  DREADNOUGHT";
@@ -2821,7 +2821,7 @@ function director(world, dt) {
       pushEvent(world, { kind: "bossWarn" });
       return;
     }
-    if (world.stageTime >= 46) {
+    if (world.stageTime >= 184) {
       world.phase = "warning";
       world.phaseTimer = 2.8;
       world.banner = `WARNING  ·  ${stageInfo(world.stage).boss}`;
@@ -2926,6 +2926,7 @@ export function stepWorld(world, dt) {
 export function snapshot(world) {
   return {
     time: world.time,
+    stageTime: world.stageTime || 0,
     z: world.z,
     stage: world.stage,
     stageName: world.stageName,
