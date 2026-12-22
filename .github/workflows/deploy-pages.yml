@@ -1,0 +1,68 @@
+name: Deploy Vanguard Rift to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Assemble static site and decode binary assets
+        run: |
+          set -e
+          mkdir -p dist_site
+          for item in index.html missions.json .nojekyll css js assets textures; do
+            if [ -e "$item" ]; then
+              cp -r "$item" dist_site/
+            fi
+          done
+          if [ -d _b64 ]; then
+            python3 - <<'PY'
+          import os, base64
+          for root, _, files in os.walk("_b64"):
+              for fn in files:
+                  if not fn.endswith(".b64"):
+                      continue
+                  src = os.path.join(root, fn)
+                  rel = os.path.relpath(src, "_b64")[:-4]
+                  dst = os.path.join("dist_site", rel)
+                  os.makedirs(os.path.dirname(dst), exist_ok=True)
+                  with open(src, "r", encoding="ascii") as f:
+                      raw = base64.b64decode(f.read())
+                  with open(dst, "wb") as out:
+                      out.write(raw)
+                  print(f"Decoded {rel} ({len(raw)} bytes)")
+          PY
+          fi
+          rm -rf dist_site/_b64
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist_site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
