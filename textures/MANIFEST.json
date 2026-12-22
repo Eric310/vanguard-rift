@@ -1,0 +1,27 @@
+{
+  "library": "Vanguard Rift Solar System texture library",
+  "resolution": "2048px browser maps",
+  "credits": "CREDITS.md",
+  "maps": [
+    { "file": "earth.jpg", "body": "Earth", "license": "CC BY 4.0", "credit": "Solar System Scope, based on NASA Blue Marble" },
+    { "file": "earth_clouds.jpg", "body": "Earth clouds", "license": "CC BY 4.0", "credit": "Solar System Scope" },
+    { "file": "moon.jpg", "body": "Moon", "license": "CC BY 4.0", "credit": "Solar System Scope, based on NASA LRO / Clementine" },
+    { "file": "mars.jpg", "body": "Mars", "license": "CC BY 4.0", "credit": "Solar System Scope, based on NASA Viking / MGS" },
+    { "file": "mercury.jpg", "body": "Mercury", "license": "CC BY 4.0", "credit": "Solar System Scope, based on NASA MESSENGER" },
+    { "file": "venus_surface.jpg", "body": "Venus surface", "license": "CC BY 4.0", "credit": "Solar System Scope, based on NASA Magellan" },
+    { "file": "venus_atmosphere.jpg", "body": "Venus atmosphere", "license": "CC BY 4.0", "credit": "Solar System Scope" },
+    { "file": "jupiter.jpg", "body": "Jupiter", "license": "CC BY 4.0", "credit": "Solar System Scope, based on NASA Cassini" },
+    { "file": "saturn.jpg", "body": "Saturn", "license": "CC BY 4.0", "credit": "Solar System Scope, based on NASA Cassini" },
+    { "file": "saturn_ring.png", "body": "Saturn rings", "license": "CC BY 4.0", "credit": "Solar System Scope, based on NASA Cassini" },
+    { "file": "uranus.jpg", "body": "Uranus", "license": "CC BY 4.0", "credit": "Solar System Scope, based on Voyager 2" },
+    { "file": "neptune.jpg", "body": "Neptune", "license": "CC BY 4.0", "credit": "Solar System Scope, based on Voyager 2" },
+    { "file": "io.jpg", "body": "Io", "license": "Public domain", "credit": "NASA/JPL/USGS Galileo SSI + Voyager" },
+    { "file": "europa.jpg", "body": "Europa", "license": "Public domain", "credit": "NASA/JPL/USGS Galileo SSI + Voyager" },
+    { "file": "ganymede.jpg", "body": "Ganymede", "license": "Public domain", "credit": "NASA/JPL/USGS Galileo SSI + Voyager" },
+    { "file": "callisto.jpg", "body": "Callisto", "license": "Public domain", "credit": "NASA/JPL/USGS Galileo SSI + Voyager" },
+    { "file": "titan.jpg", "body": "Titan", "license": "Public domain", "credit": "NASA/JPL/USGS Cassini ISS PIA19658" },
+    { "file": "enceladus.jpg", "body": "Enceladus", "license": "Public domain", "credit": "NASA/JPL-Caltech/SSI/LPI PIA18435" },
+    { "file": "pluto.jpg", "body": "Pluto", "license": "Public domain", "credit": "NASA/JHUAPL/SwRI New Horizons disk mosaic" },
+    { "file": "archive/europa_commons.jpg", "body": "Europa archive", "license": "Public domain", "credit": "NASA/JPL/USGS Voyager + Galileo SSI" }
+  ]
+}
