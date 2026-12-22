@@ -376,7 +376,7 @@ function makeCockpitRig() {
   g.add(fallback);
 
   new GLTFLoader().load(
-    "./assets/models/vanguard_bridge_hd.glb?v=1511",
+    "/assets/models/vanguard_bridge_hd.glb?v=1511",
     (gltf) => {
       const hd = gltf.scene;
       hd.traverse((o) => {
@@ -1008,11 +1008,11 @@ function buildScene(renderer, canvas, attempt) {
   };
   const shipInterior = makeShipInterior();
   scene.add(shipInterior);
-  const rockMap = new THREE.TextureLoader().load("./assets/textures/rocky_terrain_02/rocky_terrain_02_diff_1k.jpg");
+  const rockMap = new THREE.TextureLoader().load("/assets/textures/rocky_terrain_02/rocky_terrain_02_diff_1k.jpg");
   rockMap.colorSpace = THREE.SRGBColorSpace;
   rockMap.wrapS = THREE.RepeatWrapping;
   rockMap.wrapT = THREE.RepeatWrapping;
-  const rockNormal = new THREE.TextureLoader().load("./assets/textures/rocky_terrain_02/rocky_terrain_02_nor_gl_1k.jpg");
+  const rockNormal = new THREE.TextureLoader().load("/assets/textures/rocky_terrain_02/rocky_terrain_02_nor_gl_1k.jpg");
   rockNormal.wrapS = THREE.RepeatWrapping;
   rockNormal.wrapT = THREE.RepeatWrapping;
   const boulderProto = new THREE.Group();
@@ -1250,6 +1250,33 @@ function buildScene(renderer, canvas, attempt) {
     showWebglNotice("The 3D view lost its graphics context. Reload the page to restore the space scene.");
   });
 
+
+  // v15.12: keep renderer size + camera aspect matched to the on-screen canvas (iPhone portrait/landscape)
+  function fitToStage() {
+    let rw = Math.min(1920, Math.max(1280, window.innerWidth || 1920));
+    let rh = Math.min(1080, Math.max(720, window.innerHeight || 1080));
+    const cw = canvas.clientWidth || 0;
+    const ch = canvas.clientHeight || 0;
+    const aspect = cw > 0 && ch > 0 ? cw / ch : 16 / 9;
+    if (Math.abs(aspect - 16 / 9) > 0.02) {
+      const longSide = 1280;
+      if (aspect >= 1) { rw = longSide; rh = Math.round(longSide / aspect); }
+      else { rh = longSide; rw = Math.round(longSide * aspect); }
+    }
+    renderer.setSize(rw, rh, false);
+    if (composer) {
+      composer.setPixelRatio(renderer.getPixelRatio());
+      composer.setSize(rw, rh);
+    }
+    camera.aspect = rw / rh;
+    camera.updateProjectionMatrix();
+  }
+  let fitTimer = 0;
+  const scheduleFit = () => { clearTimeout(fitTimer); fitTimer = setTimeout(fitToStage, 120); };
+  window.addEventListener("resize", scheduleFit);
+  window.addEventListener("orientationchange", scheduleFit);
+  setTimeout(fitToStage, 0);
+
   return {
     ok: true,
     canvas,
@@ -1272,13 +1299,7 @@ function buildScene(renderer, canvas, attempt) {
       quality = level === "med" ? "med" : "high";
       const high = quality === "high";
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, high ? 1.5 : 1));
-      const rw = Math.min(1920, Math.max(1280, window.innerWidth || 1920));
-      const rh = Math.min(1080, Math.max(720, window.innerHeight || 1080));
-      renderer.setSize(rw, rh, false);
-      if (composer) {
-        composer.setPixelRatio(renderer.getPixelRatio());
-        composer.setSize(rw, rh);
-      }
+      fitToStage();
       renderer.shadowMap.enabled = high && attempt === 0;
       key.castShadow = high && attempt === 0;
       if (key.shadow.map) {

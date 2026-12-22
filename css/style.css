@@ -1060,3 +1060,52 @@ body.touch-on .fact-card { display: none !important; }
 .hud-bottom > div:last-child { flex: 0 0 auto; }
 .hud-bottom .bar { width: clamp(52px, 7.2vw, 140px); margin: 0 8px 0 5px; flex: 0 0 auto; }
 #hud-speed, #hud-wpn { white-space: nowrap; flex: 0 0 auto; }
+
+
+/* v15.12: iPhone / mobile responsive layout (desktop 16:9 untouched) */
+#touch-cockpit.active { border-color: #ffe08a; color: #ffe08a; box-shadow: 0 0 14px rgba(255, 224, 138, 0.55); }
+@media (max-width: 950px), (max-height: 540px), (pointer: coarse) {
+  #stage {
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    top: 0;
+    transform: none;
+    margin: 0;
+  }
+  #game, canvas#game { width: 100% !important; height: 100% !important; }
+  #title-screen {
+    grid-template-columns: 1fr;
+    align-content: start;
+    justify-content: stretch;
+    padding: calc(52px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+    gap: 10px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  #title-screen .brand, #title-screen .menu, #title-screen .solar-map, #title-screen .custom-bay { grid-column: 1; width: 100%; max-width: 100%; }
+  #title-screen .brand { order: 1; }
+  #title-screen .menu { order: 2; margin-top: 4px; }
+  #title-screen > *:not(.brand):not(.menu) { order: 3; }
+  #title-screen .menu button { min-height: 44px; width: 100%; }
+  #title-screen h1 { font-size: 28px; }
+  .solar-map, .custom-bay, .launcher-card, .lobby-card, .codex-card, .modal, .modal-card { max-width: 100%; box-sizing: border-box; }
+  .launcher-card, .lobby-card, .codex-card { width: calc(100% - 24px); max-height: 88%; overflow: auto; }
+  .hud-top { padding-top: env(safe-area-inset-top); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); font-size: 12px; }
+  .hud-bottom { padding-bottom: calc(10px + env(safe-area-inset-bottom)); font-size: 12px; gap: 8px; overflow: hidden; }
+  .touch-stick { left: calc(16px + env(safe-area-inset-left)); bottom: calc(70px + env(safe-area-inset-bottom)); width: 120px; height: 120px; }
+  .touch-actions { right: calc(14px + env(safe-area-inset-right)); bottom: calc(70px + env(safe-area-inset-bottom)); gap: 8px; }
+  .touch-actions button { width: 88px; height: 46px; font-size: 12px; }
+}
+@media (max-height: 540px) {
+  #title-screen { padding-top: calc(12px + env(safe-area-inset-top)); }
+  #title-screen .brand .tag, #title-screen .hint { display: none; }
+  #title-screen .menu { display: grid; grid-template-columns: 1fr 1fr; }
+  .touch-stick, .touch-actions { bottom: calc(46px + env(safe-area-inset-bottom)); }
+  .touch-actions { grid-template-columns: 1fr 1fr; }
+  .touch-actions button { height: 40px; }
+}
+/* v15.12: no flight controls over the title/menu screens */
+body:has(#title-screen:not(.hidden)) #touch-controls { display: none; }

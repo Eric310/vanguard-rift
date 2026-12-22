@@ -108,8 +108,19 @@ function syncCamLabel() {
   renderer.setCameraMode(cameraMode === "interior" ? "chase" : cameraMode);
   const canopy = document.getElementById("cockpit-frame");
   if (canopy) canopy.classList.add("hidden");
+  syncCockpitBtn();
 }
 
+function syncCockpitBtn() {
+  const b = document.getElementById("touch-cockpit");
+  if (!b) return;
+  b.classList.toggle("active", cameraMode === "cockpit");
+  b.setAttribute("aria-pressed", cameraMode === "cockpit" ? "true" : "false");
+}
+function toggleCockpitView() {
+  cameraMode = cameraMode === "cockpit" ? "chase" : "cockpit";
+  syncCamLabel();
+}
 function toggleCamera() {
   cameraMode = cameraMode === "chase" ? "bird" : cameraMode === "bird" ? "cockpit" : cameraMode === "cockpit" ? "interior" : "chase";
   syncCamLabel();
@@ -380,29 +391,14 @@ function renderMissions() {
   renderMissionList(document.getElementById("dock-missions"), mode !== "coop" || (lobby && net.playerId === lobby.hostId));
 }
 
-function loadLocalMissions() {
-  try { return JSON.parse(localStorage.getItem("vr_static_missions") || "[]") || []; } catch { return []; }
-}
-function saveLocalMissions(list) {
-  try { localStorage.setItem("vr_static_missions", JSON.stringify(list.slice(-24))); } catch {}
-}
-
 async function refreshMissions() {
   try {
-    const res = await fetch("./missions.json");
-    if (res.ok) {
-      const data = await res.json();
-      const baseList = Array.isArray(data.missions) ? data.missions : [];
-      const local = loadLocalMissions();
-      const seen = new Set(baseList.map((m) => m.id));
-      missions = [...baseList, ...local.filter((m) => !seen.has(m.id))];
-    } else {
-      missions = loadLocalMissions();
-    }
+    const res = await fetch("/missions");
+    const data = await res.json();
+    missions = data.missions || [];
     renderMissions();
   } catch {
-    missions = loadLocalMissions();
-    renderMissions();
+    /* board stays as last sync */
   }
 }
 
@@ -1510,7 +1506,7 @@ window.addEventListener("pointermove", (e) => {
 window.addEventListener("pointerdown", (e) => {
   trackPointer(e);
   if (cameraMode === "cockpit" && pointerOnCanvas && !modalOpen()) {
-    if (e.button === 2) {
+    if (e.button === 2 || (e.pointerType === "touch" && e.target === canvas)) {
       cockpitDraggingLook = true;
       cockpitLookLastX = e.clientX;
       cockpitLookLastY = e.clientY;
@@ -1529,8 +1525,17 @@ window.addEventListener("pointerdown", (e) => {
   }
 });
 
+const touchCockpitBtn = document.getElementById("touch-cockpit");
+if (touchCockpitBtn) {
+  touchCockpitBtn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (mode === "solo" || mode === "coop") toggleCockpitView();
+  });
+}
+window.addEventListener("pointercancel", () => { cockpitDraggingLook = false; });
 window.addEventListener("pointerup", (e) => {
-  if (e.button === 2) cockpitDraggingLook = false;
+  if (e.button === 2 || e.pointerType === "touch") cockpitDraggingLook = false;
 });
 canvas.addEventListener("contextmenu", (e) => {
   if (cameraMode === "cockpit") e.preventDefault();
@@ -1677,15 +1682,11 @@ function drawFrame(dt) {
     }
     if (state.missionDone && state.missionId && !world.reported) {
       world.reported = true;
-      const local = loadLocalMissions();
-      const hit = local.find((m) => m.id === state.missionId);
-      if (hit) {
-        hit.status = "solved";
-        hit.callsign = callsignInput.value;
-        hit.score = state.score;
-        saveLocalMissions(local);
-      }
-      refreshMissions();
+      fetch("/missions/complete", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id: state.missionId, callsign: callsignInput.value, score: state.score }),
+      }).then(refreshMissions);
     }
   } else if (mode === "coop") {
     inputAcc += dt;
@@ -1766,16 +1767,11 @@ document.getElementById("mission-form").addEventListener("submit", async (e) => 
   };
   if (lobby && net.connected) net.mission(mission);
   else {
-    const local = loadLocalMissions();
-    local.push({
-      id: "local-" + Date.now(),
-      ...mission,
-      status: "open",
-      callsign: "",
-      score: 0,
-      author: callsignInput.value || "Pilot",
+    await fetch("/missions", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ mission, callsign: callsignInput.value }),
     });
-    saveLocalMissions(local);
     await refreshMissions();
   }
   audio.ui();

@@ -3,18 +3,20 @@
 <html lang="en" style="background:#020612">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Vanguard Rift v15.11</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpolygon points='16,2 29,28 16,22 3,28' fill='%235cf0ff'/%3E%3C/svg%3E" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=B612+Mono:wght@400;700&family=Orbitron:wght@500;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="./css/style.css" />
+    <link rel="stylesheet" href="/css/style.css" />
     <script type="importmap">
       {
         "imports": {
-          "three": "./js/vendor/three.module.js",
-          "three/addons/": "./js/vendor/addons/"
+          "three": "/js/vendor/three.module.js",
+          "three/addons/": "/js/vendor/addons/"
         }
       }
     </script>
@@ -388,6 +390,7 @@
           <button id="touch-fire" type="button">FIRE</button>
           <button id="touch-boost" type="button">BOOST</button>
           <button id="touch-missile" type="button">MISSILE</button>
+          <button id="touch-cockpit" type="button" aria-pressed="false">COCKPIT</button>
         </div>
       </div>
 
@@ -400,6 +403,6 @@
         </div>
       </section>
     </div>
-    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="/js/main.js"></script>
   </body>
 </html>
