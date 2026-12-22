@@ -10,8 +10,10 @@ export function createAudio() {
   let musicOn = localStorage.getItem("vr-music") !== "0";
 
   function applyGains() {
-    if (master) master.gain.value = muted ? 0 : 0.22;
-    if (musicGain) musicGain.gain.value = musicOn ? 0.34 : 0;
+    if (!master) return;
+    const t = ctx.currentTime;
+    master.gain.setTargetAtTime(muted ? 0 : 0.55, t, 0.05);
+    musicGain.gain.setTargetAtTime(musicOn ? 0.68 : 0, t, 0.08);
   }
 
   function ensure() {
@@ -20,13 +22,74 @@ export function createAudio() {
     if (!AC) return null;
     ctx = new AC();
     master = ctx.createGain();
+    master.gain.value = 0;
     sfx = ctx.createGain();
     musicGain = ctx.createGain();
+    musicGain.gain.value = 0;
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -14;
+    comp.knee.value = 12;
+    comp.ratio.value = 4;
+    comp.attack.value = 0.006;
+    comp.release.value = 0.25;
     sfx.connect(master);
     musicGain.connect(master);
-    master.connect(ctx.destination);
+    master.connect(comp);
+    comp.connect(ctx.destination);
     applyGains();
     return ctx;
+  }
+
+  // Cinematic space pad: A minor progression (Am - F - C - G), roots in Hz.
+  const CHORDS = [
+    [110, 130.81, 164.81, 220],
+    [87.31, 110, 130.81, 174.61],
+    [65.41, 98, 130.81, 164.81],
+    [98, 123.47, 146.83, 196],
+  ];
+  const ARP = [[440, 523.25, 659.25, 523.25], [349.23, 440, 523.25, 440], [392, 523.25, 659.25, 523.25], [392, 493.88, 587.33, 493.88]];
+  let musicTimer = null;
+  let padVoices = [];
+  let chordIdx = 0;
+  let step = 0;
+  let melodyBus = null;
+
+  function setChord(i) {
+    const c = ctx;
+    const t = c.currentTime;
+    CHORDS[i].forEach((f, v) => {
+      padVoices[v * 2].frequency.setTargetAtTime(f, t, 0.6);
+      padVoices[v * 2 + 1].frequency.setTargetAtTime(f * 1.004, t, 0.6);
+    });
+  }
+
+  function pluck(freq, when, dur, peak) {
+    const c = ctx;
+    const o = c.createOscillator();
+    o.type = "triangle";
+    o.frequency.value = freq;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.exponentialRampToValueAtTime(peak, when + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    o.connect(g);
+    g.connect(melodyBus);
+    o.start(when);
+    o.stop(when + dur + 0.05);
+    o.onended = () => { o.disconnect(); g.disconnect(); };
+  }
+
+  function tick() {
+    if (!ctx || ctx.state !== "running" || !musicOn || muted || document.hidden) return;
+    const t = ctx.currentTime + 0.05;
+    if (step % 16 === 0) {
+      setChord(chordIdx);
+      pluck(CHORDS[chordIdx][0] / 2, t, 3.2, 0.22);
+    }
+    const n = ARP[chordIdx][step % 4];
+    pluck(n, t, 1.4, step % 4 === 0 ? 0.075 : 0.05);
+    step++;
+    if (step % 16 === 0) chordIdx = (chordIdx + 1) % CHORDS.length;
   }
 
   function startMusic() {
@@ -36,50 +99,102 @@ export function createAudio() {
     const now = c.currentTime;
     const filter = c.createBiquadFilter();
     filter.type = "lowpass";
-    filter.frequency.value = 640;
+    filter.frequency.value = 1450;
+    filter.Q.value = 0.7;
     filter.connect(musicGain);
 
-    const drone = c.createOscillator();
-    drone.type = "sine";
-    drone.frequency.value = 55;
-    const droneGain = c.createGain();
-    droneGain.gain.value = 0.22;
-    drone.connect(droneGain);
-    droneGain.connect(filter);
-    drone.start(now);
+    // Simple feedback delay "space" for the melodic layer.
+    melodyBus = c.createGain();
+    melodyBus.gain.value = 0.9;
+    const delay = c.createDelay(1.5);
+    delay.delayTime.value = 0.42;
+    const fb = c.createGain();
+    fb.gain.value = 0.38;
+    const wet = c.createGain();
+    wet.gain.value = 0.45;
+    melodyBus.connect(filter);
+    melodyBus.connect(delay);
+    delay.connect(fb);
+    fb.connect(delay);
+    delay.connect(wet);
+    wet.connect(filter);
 
-    const fifth = c.createOscillator();
-    fifth.type = "triangle";
-    fifth.frequency.value = 82.5;
-    const fifthGain = c.createGain();
-    fifthGain.gain.value = 0.08;
-    fifth.connect(fifthGain);
-    fifthGain.connect(filter);
-    fifth.start(now);
+    const add = (type, freq, gain) => {
+      const o = c.createOscillator();
+      o.type = type;
+      o.frequency.value = freq;
+      const g = c.createGain();
+      g.gain.value = gain;
+      o.connect(g);
+      g.connect(filter);
+      o.start(now);
+      return o;
+    };
+    add("sine", 55, 0.26); // sub drone
+    add("triangle", 82.5, 0.07); // fifth
 
-    const shimmer = c.createOscillator();
-    shimmer.type = "sine";
-    shimmer.frequency.value = 220;
-    const shimmerGain = c.createGain();
-    shimmerGain.gain.value = 0.035;
-    shimmer.connect(shimmerGain);
-    shimmerGain.connect(filter);
-    shimmer.start(now);
+    // Detuned sawtooth pad through its own softer filter.
+    const padFilter = c.createBiquadFilter();
+    padFilter.type = "lowpass";
+    padFilter.frequency.value = 900;
+    padFilter.connect(filter);
+    CHORDS[0].forEach((f) => {
+      for (const d of [1, 1.004]) {
+        const o = c.createOscillator();
+        o.type = "sawtooth";
+        o.frequency.value = f * d;
+        const g = c.createGain();
+        g.gain.value = 0.028;
+        o.connect(g);
+        g.connect(padFilter);
+        o.start(now);
+        padVoices.push(o);
+      }
+    });
 
+    // Slow breathing on the pad + filter sweep.
     const lfo = c.createOscillator();
     lfo.type = "sine";
     lfo.frequency.value = 0.07;
     const lfoGain = c.createGain();
-    lfoGain.gain.value = 180;
+    lfoGain.gain.value = 420;
     lfo.connect(lfoGain);
     lfoGain.connect(filter.frequency);
     lfo.start(now);
+    const lfo2 = c.createOscillator();
+    lfo2.frequency.value = 0.11;
+    const lfo2Gain = c.createGain();
+    lfo2Gain.gain.value = 380;
+    lfo2.connect(lfo2Gain);
+    lfo2Gain.connect(padFilter.frequency);
+    lfo2.start(now);
+
+    musicTimer = setInterval(tick, 500);
   }
+
+  let listenersAdded = false;
+  function addUnlockListeners() {
+    if (listenersAdded || typeof window === "undefined") return;
+    listenersAdded = true;
+    const h = () => {
+      const c = ensure();
+      if (c && c.state !== "running") c.resume().catch(() => {});
+      if (c) startMusic();
+      if (c && c.state === "running") {
+        ["touchend", "pointerdown", "click", "keydown"].forEach((e) => window.removeEventListener(e, h, true));
+      }
+    };
+    ["touchend", "pointerdown", "click", "keydown"].forEach((e) => window.addEventListener(e, h, true));
+  }
+  addUnlockListeners();
 
   function unlock() {
     const c = ensure();
-    if (c && c.state === "suspended") c.resume();
+    if (c && c.state !== "running") {
+      try { const p = c.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+    }
     startMusic();
+    applyGains();
   }
 
   function envGain(duration, peak = 0.8) {
