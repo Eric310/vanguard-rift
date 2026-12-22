@@ -1,0 +1,48 @@
+Vanguard Rift v15
+Vanguard Rift — Multiplayer Space Exploration & Science Adventure
+
+Mac
+1. Unzip this folder.
+2. Double-click Play_Vanguard_Rift.command.
+3. If macOS blocks it, right-click the file, choose Open, then Open again.
+4. The game opens in your browser at http://127.0.0.1:3000
+
+Windows
+1. Unzip this folder.
+2. Double-click Play_Vanguard_Rift_Windows.bat.
+3. The game opens in your browser at http://127.0.0.1:3000
+
+Home
+The Home screen stays open so the hangar shows through. Press MISSIONS to open the board, then LAUNCH any sortie.
+The orange HOME button is in the top-left of every other screen, including the Missions window, and returns you here.
+Name the ship in the SHIP NAME field (for example Stanley) and pick one of the 16 emblems beside it.
+The name and emblem paint onto the hull and wings, and they show next to the callsign in flight.
+
+Missions
+Each Solar System sortie is a flight to a beacon.
+Fly to the marker, scan the data pod with R, and the next coordinates unlock.
+The Moon far-side relay is the first one: the same face always points at Earth, so you have to fly around.
+Every beacon logs a real astronomy note, awards mission points, and saves the entry in the Knowledge Base.
+
+Knowledge Base
+Open Knowledge Base from Home or CODEX in flight.
+Save to File downloads vanguard-rift-knowledge.json.
+Load from File brings those entries, mission points, completed missions, the ship name, and the emblem back.
+The same progress also stays in this browser automatically.
+
+Flight
+Move the mouse or the arrow keys to steer. W and S change throttle. Shift boosts.
+The ship fires a defence pulse only while Space is held. It stops the moment Space is released.
+Mouse clicks, drags, and movement never fire. Auto-fire stays off.
+A glowing marker and a chevron point at the active beacon. The lane stays open: at most a couple of tiny rocks sit far off to the side.
+C changes the camera. M opens the navigation map. N toggles music. ⌂ HOME returns to the hangar, where the engines stay dark while the ship is parked.
+LUNAR SKIM glides close over the cratered Moon with Earth on the horizon.
+
+Europa
+Launch Europa EVA Survey, or open the Galaxy Map and choose LAND & EXPLORE on Jupiter.
+The ice uses the sharper Pass 4 maps. The survey robots stay the vivid Pass 3 suits.
+Walk with WASD. Space jumps in Europa's low gravity. R scans a sample. E boards the ship.
+
+Quality
+QUALITY: HIGH uses a 1.5 pixel-ratio cap and 2048 shadows.
+QUALITY: MED drops to pixel ratio 1 for older laptops.
