@@ -1,4 +1,26 @@
 import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+const ONEILL_GLB_URL = "./assets/models/vanguard_oneill_hd.glb";
+let oneillModelPromise = null;
+
+function loadOneillModel() {
+  if (!oneillModelPromise) {
+    const loader = new GLTFLoader();
+    oneillModelPromise = new Promise((resolve) => {
+      loader.load(
+        ONEILL_GLB_URL,
+        (gltf) => resolve(gltf.scene || null),
+        undefined,
+        (err) => {
+          console.warn("[cities] Failed to load O'Neill GLB, keeping procedural fallback:", err);
+          resolve(null);
+        }
+      );
+    });
+  }
+  return oneillModelPromise;
+}
 
 function interiorTexture(warm) {
   const canvas = document.createElement("canvas");
@@ -43,12 +65,13 @@ export const CITIES = {
   halo: { id: "halo", name: "Halo Cylinder", where: "Sombrero Core", next: "cinder", galaxy: "sombrero" },
 };
 
-export function makeOneillCity(kind = "haven") {
-  const warm = kind === "arcadia" || kind === "halo" || kind === "tidehaven";
-  const root = new THREE.Group();
+function buildProceduralFallback(warm) {
+  const fallback = new THREE.Group();
+  fallback.name = "procedural-fallback";
+
   const habitat = new THREE.Group();
   habitat.name = "habitat";
-  root.add(habitat);
+  fallback.add(habitat);
 
   const hull = new THREE.MeshPhysicalMaterial({
     color: warm ? 0xb7a48a : 0xc5ced6,
@@ -58,6 +81,7 @@ export function makeOneillCity(kind = "haven") {
   });
   const radius = 6.2;
   const length = 22;
+  const portalRadius = radius * 0.72; // Wide unobstructed axial portal (~4.46)
   const shell = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, 48, 1, true), hull);
   shell.rotation.z = Math.PI / 2;
   habitat.add(shell);
@@ -68,9 +92,9 @@ export function makeOneillCity(kind = "haven") {
     roughness: 0.08,
     transmission: 0.55,
     transparent: true,
-    opacity: 0.38,
+    opacity: 0.32,
     emissive: 0xfff1c8,
-    emissiveIntensity: 0.25,
+    emissiveIntensity: 0.22,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
@@ -88,7 +112,7 @@ export function makeOneillCity(kind = "haven") {
       roughness: 0.8,
       metalness: 0.05,
       emissive: 0x223018,
-      emissiveIntensity: 0.25,
+      emissiveIntensity: 0.3,
     })
   );
   inner.rotation.z = Math.PI / 2;
@@ -127,63 +151,125 @@ export function makeOneillCity(kind = "haven") {
   }
 
   for (const x of [-length / 2, length / 2]) {
-    const cap = new THREE.Mesh(new THREE.RingGeometry(radius * 0.34, radius, 40), hull);
+    const cap = new THREE.Mesh(new THREE.RingGeometry(portalRadius, radius, 48), hull);
     cap.rotation.y = Math.PI / 2;
     cap.position.x = x;
     habitat.add(cap);
     const portal = new THREE.Group();
     portal.name = x < 0 ? "entry-portal" : "exit-portal";
     const mouth = new THREE.Mesh(
-      new THREE.TorusGeometry(radius * 0.34, 0.14, 10, 36),
+      new THREE.TorusGeometry(portalRadius, 0.16, 12, 48),
       new THREE.MeshStandardMaterial({ color: 0xbfe9ff, emissive: 0x7ad8ff, emissiveIntensity: 1.35, metalness: 0.45, roughness: 0.22 })
     );
     mouth.rotation.y = Math.PI / 2;
     portal.add(mouth);
-    for (let i = 0; i < 12; i++) {
-      const ang = (i / 12) * Math.PI * 2;
+    for (let i = 0; i < 16; i++) {
+      const ang = (i / 16) * Math.PI * 2;
       const lamp = new THREE.Mesh(
-        new THREE.SphereGeometry(0.08, 8, 6),
+        new THREE.SphereGeometry(0.11, 8, 6),
         new THREE.MeshBasicMaterial({ color: i % 2 ? 0x9af6ff : 0xffe08a })
       );
-      lamp.position.set(0, Math.cos(ang) * radius * 0.34, Math.sin(ang) * radius * 0.34);
+      lamp.position.set(0, Math.cos(ang) * portalRadius, Math.sin(ang) * portalRadius);
       lamp.name = "approach";
       portal.add(lamp);
     }
     portal.position.x = x;
-    root.add(portal);
+    fallback.add(portal);
   }
 
   const ring = new THREE.Group();
   ring.name = "dock-ring";
+  const ringRadius = radius * 0.75;
   const ringMesh = new THREE.Mesh(
-    new THREE.TorusGeometry(2.3, 0.16, 10, 36),
+    new THREE.TorusGeometry(ringRadius, 0.18, 12, 48),
     new THREE.MeshStandardMaterial({ color: 0x8ea0b0, metalness: 0.8, roughness: 0.3 })
   );
   ringMesh.rotation.y = Math.PI / 2;
   ring.add(ringMesh);
-  for (let i = 0; i < 10; i++) {
-    const ang = (i / 10) * Math.PI * 2;
+  for (let i = 0; i < 12; i++) {
+    const ang = (i / 12) * Math.PI * 2;
     const lamp = new THREE.Mesh(
-      new THREE.SphereGeometry(0.09, 8, 6),
+      new THREE.SphereGeometry(0.12, 8, 6),
       new THREE.MeshBasicMaterial({ color: i % 2 ? 0x9af6ff : 0xffe08a })
     );
-    lamp.position.set(0, Math.cos(ang) * 2.3, Math.sin(ang) * 2.3);
+    lamp.position.set(0, Math.cos(ang) * ringRadius, Math.sin(ang) * ringRadius);
     lamp.name = "approach";
     ring.add(lamp);
   }
-  ring.position.x = length / 2 + 1.3;
-  root.add(ring);
+  ring.position.x = length / 2 + 1.5;
+  fallback.add(ring);
 
-  const sun = new THREE.PointLight(0xfff1d0, 1.4, 40);
+  return fallback;
+}
+
+function tuneLoadedOneill(clone, warm) {
+  clone.name = "oneill-hd";
+  clone.traverse((node) => {
+    if (!node.isMesh || !node.material) return;
+    const mats = Array.isArray(node.material) ? node.material : [node.material];
+    const clonedMats = mats.map((m) => {
+      const mat = m.clone();
+      const name = (mat.name || "").toLowerCase();
+      if (name.includes("glass")) {
+        mat.transparent = true;
+        mat.opacity = 0.24;
+        mat.depthWrite = false;
+        mat.side = THREE.DoubleSide;
+      } else if (name.includes("sunglow")) {
+        mat.transparent = true;
+        mat.opacity = 0.18;
+        mat.depthWrite = false;
+        mat.side = THREE.DoubleSide;
+      } else if (name.includes("interior_")) {
+        mat.side = THREE.DoubleSide;
+      } else if (warm && name.includes("hull_titanium")) {
+        mat.color.multiply(new THREE.Color(0xf6e6ce));
+      }
+      return mat;
+    });
+    node.material = Array.isArray(node.material) ? clonedMats : clonedMats[0];
+    node.frustumCulled = false;
+  });
+  return clone;
+}
+
+export function makeOneillCity(kind = "haven") {
+  const warm = kind === "arcadia" || kind === "halo" || kind === "tidehaven";
+  const root = new THREE.Group();
+
+  const fallback = buildProceduralFallback(warm);
+  root.add(fallback);
+
+  const sun = new THREE.PointLight(0xfff1d0, 1.8, 46);
   sun.position.set(8, 10, 6);
   root.add(sun);
+
+  const coreSun = new THREE.PointLight(0xfff4d8, 2.2, 26);
+  coreSun.position.set(0, 0, 0);
+  root.add(coreSun);
+
   root.userData.kind = kind;
+  root.userData.hdLoaded = false;
+
+  loadOneillModel().then((template) => {
+    if (!template) return;
+    const hd = tuneLoadedOneill(template.clone(true), warm);
+    fallback.visible = false;
+    root.add(hd);
+    root.userData.hdLoaded = true;
+    root.userData.hdRotating = hd.getObjectByName("O_Neill_Rotating") || hd;
+  });
+
   return root;
 }
 
 export function updateCity(city, time) {
-  const habitat = city.getObjectByName("habitat");
-  if (habitat) habitat.rotation.x = time * 0.12;
+  if (city.userData && city.userData.hdLoaded && city.userData.hdRotating) {
+    city.userData.hdRotating.rotation.x = time * 0.12;
+  } else {
+    const habitat = city.getObjectByName("habitat");
+    if (habitat) habitat.rotation.x = time * 0.12;
+  }
   city.traverse((o) => {
     if (o.name === "approach") o.visible = Math.sin(time * 5 + o.position.y) > -0.2;
   });
