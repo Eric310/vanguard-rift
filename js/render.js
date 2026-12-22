@@ -25,6 +25,7 @@ import { makeShipInterior, updateShipInterior, DECKS } from "./interior.js";
 import { createCockpitMFDs } from "./mfd.js";
 import { makeRefuelStation, makeRepairTarget } from "./stations.js";
 import { SOLAR_BODIES } from "./solar.js";
+import { createReentryScene } from "./reentry.js";
 
 const PALETTES = {
   earth: {
@@ -746,6 +747,34 @@ function buildScene(renderer, canvas, attempt) {
   const planets = createPlanetField(scene, renderer.capabilities.getMaxAnisotropy());
   const wormholePortal = createWormholePortal();
   scene.add(wormholePortal);
+  const reentry = createReentryScene(renderer);
+  scene.add(reentry.root);
+  let reentryActive = false;
+  function setReentryMode(active) {
+    if (reentryActive === active) return;
+    reentryActive = active;
+    if (!active) reentry.hide();
+    stars.visible = !active;
+    nebula.visible = !active;
+    renderer.toneMappingExposure = active ? 0.68 : 0.66;
+    key.intensity = active ? 0.30 : 1.85;
+    hemi.intensity = active ? 0.18 : 0.42;
+    rim.intensity = active ? 0.12 : 0.22;
+    if (useComposer && bloom && typeof bloom.strength === "number") {
+      if (active) {
+        bloom.enabled = true;
+        bloom.strength = 0.34;
+        bloom.radius = 0.52;
+        bloom.threshold = 0.74;
+      } else {
+        const high = quality === "high";
+        bloom.enabled = high && useComposer;
+        bloom.strength = high ? 0.22 : 0.05;
+        bloom.radius = 0.4;
+        bloom.threshold = 0.55;
+      }
+    }
+  }
 
   // Live 3D Route Plotter flight-path ribbon & pulsing waypoint beacons
   const routeGroup = new THREE.Group();
@@ -1488,6 +1517,28 @@ function buildScene(renderer, canvas, attempt) {
     },
     drawHangar(time, colorId, layout = "title", classId = "lancer", fit = null, look = null) {
       hideCombat();
+      if (layout === "title") {
+        hangarShip.visible = false;
+        if (hangarShip.userData.live) hangarShip.userData.live.visible = false;
+        if (hangarShip.userData.trail) hangarShip.userData.trail.visible = false;
+        hangarDrone.visible = false;
+        for (const city of Object.values(cities)) city.visible = false;
+        outposts.visible = false;
+        tunnel.visible = false;
+        reconRoot.visible = false;
+        trench.visible = false;
+        streaks.visible = false;
+        contact.visible = false;
+        hideDyson();
+        planets.hideAll();
+        scene.background = new THREE.Color(0x02040a);
+        scene.fog = null;
+        setReentryMode(true);
+        reentry.update(time, camera);
+        present();
+        return;
+      }
+      setReentryMode(false);
       hangarShip.visible = false;
       for (const city of Object.values(cities)) city.visible = false;
       outposts.visible = false;
@@ -1563,6 +1614,7 @@ function buildScene(renderer, canvas, attempt) {
       present();
     },
     draw(state, localId, time, dt, routeStops = []) {
+      setReentryMode(false);
       shipInterior.visible = false;
       shipKey.intensity = 1.35;
       shipRim.intensity = 0.85;
@@ -2131,6 +2183,7 @@ function buildScene(renderer, canvas, attempt) {
       present();
     },
     drawDock(cityId, time, colorId, classId, fit = null, pass = 1, leg = "dock", look = null) {
+      setReentryMode(false);
       hideCombat();
       hangarShip.visible = false;
       outposts.visible = false;
@@ -2198,6 +2251,7 @@ function buildScene(renderer, canvas, attempt) {
       present();
     },
     drawDyson(state, localId, time, dt) {
+      setReentryMode(false);
       hideCombat();
       hangarShip.visible = false;
       if (hangarShip.userData.live) hangarShip.userData.live.visible = false;
@@ -2274,6 +2328,7 @@ function buildScene(renderer, canvas, attempt) {
       present();
     },
     drawRecon(state, localId, time, dt) {
+      setReentryMode(false);
       hideCombat();
       hangarShip.visible = false;
       if (hangarShip.userData.live) hangarShip.userData.live.visible = false;
@@ -2389,6 +2444,7 @@ function buildScene(renderer, canvas, attempt) {
       present();
     },
     drawEva(state, localId, time, dt) {
+      setReentryMode(false);
       hideCombat(true);
       hangarShip.visible = false;
       if (hangarShip.userData.live) hangarShip.userData.live.visible = false;
@@ -2644,6 +2700,7 @@ function buildScene(renderer, canvas, attempt) {
       present();
     },
     drawSkim(state, localId, time) {
+      setReentryMode(false);
       hideCombat();
       hangarShip.visible = false;
       if (hangarShip.userData.live) hangarShip.userData.live.visible = false;
@@ -2694,6 +2751,7 @@ function buildScene(renderer, canvas, attempt) {
       present();
     },
     drawInterior(time, deckId, walkX) {
+      setReentryMode(false);
       hideCombat();
       cockpitRig.visible = false;
       hangarShip.visible = false;

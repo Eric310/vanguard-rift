@@ -241,6 +241,8 @@ input {
   cursor: pointer;
 }
 #title-screen {
+  /* v15.15 reentry title legibility */
+  background: linear-gradient(90deg, rgba(2, 6, 16, 0.78) 0%, rgba(2, 6, 16, 0.44) 32%, rgba(2, 6, 16, 0.0) 60%);
   display: grid;
   grid-template-columns: minmax(320px, 440px) 1fr;
   align-content: center;
@@ -356,6 +358,8 @@ input {
 #title-screen .tag { font-size: 16px; margin-top: 4px; }
 #title-screen .menu { margin-top: 8px; gap: 5px; width: 340px; }
 #title-screen .menu button { padding: 6px 10px; font-size: 15px; }
+/* v15.15 glass buttons */
+#title-screen .menu button.ghost, #title-screen #btn-codex-title { background: rgba(6, 14, 28, 0.72); backdrop-filter: blur(6px); }
 #title-screen .hint { font-size: 12px; margin-top: 4px; }
 #title-screen .custom-bay { width: 340px; }
 #title-screen .solar-map { margin-top: 8px; gap: 6px; }
