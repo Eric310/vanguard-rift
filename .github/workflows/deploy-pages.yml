@@ -1,24 +1,17 @@
 name: Deploy Vanguard Rift to GitHub Pages
 
 on:
-  push:
-    branches: ["main"]
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
   group: "pages"
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build-and-publish:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -33,43 +26,18 @@ jobs:
               cp -r "$item" dist_site/
             fi
           done
-          if [ -d _b64 ]; then
-            python3 - <<'PY'
-          import os, base64, re
-          from collections import defaultdict
-          parts = defaultdict(list)
-          for root, _, files in os.walk("_b64"):
-              for fn in files:
-                  src = os.path.join(root, fn)
-                  rel = os.path.relpath(src, "_b64")
-                  m = re.match(r"^(.*)\.b64\.part(\d+)$", rel)
-                  if m:
-                      parts[m.group(1)].append((int(m.group(2)), src))
-                  elif rel.endswith(".b64"):
-                      parts[rel[:-4]].append((0, src))
-          for rel, items in sorted(parts.items()):
-              items.sort()
-              b64_data = "".join(open(p, "r", encoding="ascii").read() for _, p in items)
-              raw = base64.b64decode(b64_data)
-              dst = os.path.join("dist_site", rel)
-              os.makedirs(os.path.dirname(dst), exist_ok=True)
-              with open(dst, "wb") as out:
-                  out.write(raw)
-              print(f"Decoded {rel} ({len(raw)} bytes, {len(items)} part(s))")
-          PY
-          fi
-          rm -rf dist_site/_b64
+          python3 _scripts/decode_b64.py
+          touch dist_site/.nojekyll
 
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist_site
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Publish to gh-pages branch
+        run: |
+          set -e
+          cd dist_site
+          git init
+          git checkout -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Deploy Vanguard Rift static site to gh-pages"
+          git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          git push --force origin gh-pages
