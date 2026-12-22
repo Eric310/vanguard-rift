@@ -225,6 +225,118 @@ function quenchTrail(trail) {
   trail.visible = false;
 }
 
+let robotDroneProto = null;
+let robotDroneState = "idle";
+const robotDronePending = [];
+
+function ensureRobotDroneModel() {
+  if (robotDroneProto || robotDroneState === "loading") return;
+  robotDroneState = "loading";
+  new GLTFLoader().load(
+    "./assets/models/vanguard_robot_hd.glb?v=1514",
+    (gltf) => {
+      robotDroneProto = gltf.scene;
+      robotDroneProto.traverse((o) => {
+        if (!o.isMesh) return;
+        o.castShadow = true;
+        o.receiveShadow = true;
+        if (o.material) {
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          for (const mat of mats) {
+            if (typeof mat.envMapIntensity === "number") mat.envMapIntensity = 1.35;
+            mat.needsUpdate = true;
+          }
+        }
+      });
+      robotDroneState = "ready";
+      while (robotDronePending.length) {
+        const job = robotDronePending.shift();
+        applyRobotDroneToGroup(job.group, job.fallback, job.opts);
+      }
+    },
+    undefined,
+    () => {
+      robotDroneState = "error";
+    }
+  );
+  if (typeof window !== "undefined") {
+    window.__v15RobotDroneState = () => ({ state: robotDroneState, ready: !!robotDroneProto });
+  }
+}
+
+function applyRobotDroneToGroup(group, fallback, opts = {}) {
+  if (!robotDroneProto || !group || group.getObjectByName("cinematic-robot-hd")) return;
+  const model = robotDroneProto.clone(true);
+  model.name = "cinematic-robot-hd";
+  const visorCol = new THREE.Color(opts.visorColor ?? 0x22e8ff);
+  const thrusterCol = new THREE.Color(opts.thrusterColor ?? 0x38b6ff);
+  const visorMats = [];
+  const thrusterMats = [];
+
+  model.traverse((o) => {
+    if (!o.isMesh || !o.material) return;
+    const mat = o.material.clone();
+    o.material = mat;
+    const n = mat.name || "";
+    if (n.includes("Visor_Glow")) {
+      mat.color.copy(visorCol);
+      mat.emissive.copy(visorCol);
+      mat.emissiveIntensity = 2.6;
+      visorMats.push(mat);
+    } else if (n.includes("Thruster_Glow")) {
+      mat.color.copy(thrusterCol);
+      mat.emissive.copy(thrusterCol);
+      mat.emissiveIntensity = 2.8;
+      thrusterMats.push(mat);
+    } else if (opts.hostile && n.includes("Titanium_Brushed")) {
+      mat.color.setHex(0x8892a2);
+    }
+    mat.needsUpdate = true;
+  });
+
+  const sc = opts.scale ?? 1.15;
+  model.scale.setScalar(sc);
+  const baseY = opts.offsetY ?? 0;
+  model.position.set(opts.offsetX ?? 0, baseY, opts.offsetZ ?? 0);
+  if (opts.rotY) model.rotation.y = opts.rotY;
+  group.add(model);
+  if (fallback) fallback.visible = false;
+
+  group.userData.robotRig = {
+    model,
+    head: model.getObjectByName("Head_Assembly"),
+    armL: model.getObjectByName("Arm_L"),
+    armR: model.getObjectByName("Arm_R"),
+    visorMats,
+    thrusterMats,
+    baseY,
+    seed: Math.random() * Math.PI * 2,
+  };
+}
+
+function attachRobotDrone(group, fallback, opts = {}) {
+  ensureRobotDroneModel();
+  if (robotDroneProto) {
+    applyRobotDroneToGroup(group, fallback, opts);
+  } else {
+    robotDronePending.push({ group, fallback, opts });
+  }
+}
+
+function updateRobotDrone(group, time) {
+  const rig = group && group.userData && group.userData.robotRig;
+  if (!rig) return;
+  const s = rig.seed;
+  rig.model.position.y = rig.baseY + Math.sin(time * 2.8 + s) * 0.08;
+  if (rig.head) rig.head.rotation.y = Math.sin(time * 1.4 + s) * 0.22;
+  if (rig.armL) rig.armL.rotation.x = Math.sin(time * 2.4 + s) * 0.12;
+  if (rig.armR) rig.armR.rotation.x = Math.sin(time * 2.4 + s + Math.PI) * 0.12;
+  const pulse = 2.25 + 0.65 * Math.sin(time * 5.2 + s);
+  for (const m of rig.visorMats) m.emissiveIntensity = pulse;
+  const tPulse = 2.45 + 0.75 * Math.sin(time * 7.4 + s);
+  for (const m of rig.thrusterMats) m.emissiveIntensity = tPulse;
+}
+
 function makeEnemy(type) {
   const g = new THREE.Group();
   const hostile = type === "gunship" ? 0x6a4a88 : type === "interceptor" ? 0x8a3048 : 0x6a3030;
@@ -284,20 +396,24 @@ function makeEnemy(type) {
     }
     addNavLights(g, 1.5, 0.4);
   } else {
+    const fallback = new THREE.Group();
     const core = new THREE.Mesh(new THREE.SphereGeometry(0.55, 20, 14), hull);
-    g.add(core);
+    fallback.add(core);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.07, 8, 24), hull);
     ring.rotation.x = Math.PI / 2;
-    g.add(ring);
+    fallback.add(ring);
     const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 1.25, 12), darkMat());
     barrel.rotation.x = Math.PI / 2;
     barrel.position.z = -0.9;
-    g.add(barrel);
+    fallback.add(barrel);
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), glowMat(accent, 1.8));
     eye.position.z = -0.42;
     eye.name = "intake-glow";
-    g.add(eye);
-    addNavLights(g, 0.7, 0.2);
+    fallback.add(eye);
+    addNavLights(fallback, 0.7, 0.2);
+    g.add(fallback);
+    g.userData.isRobotDrone = true;
+    attachRobotDrone(g, fallback, { visorColor: accent, thrusterColor: 0xff8833, hostile: true, scale: 1.2 });
   }
   const lamp = new THREE.PointLight(accent, 0.45, 5);
   lamp.position.set(0, 0.1, 0.8);
@@ -793,6 +909,10 @@ function buildScene(renderer, canvas, attempt) {
   scene.add(trench);
 
   const hangarShip = makeShip("cyan", "lancer", 1);
+  const hangarDrone = new THREE.Group();
+  hangarDrone.visible = false;
+  attachRobotDrone(hangarDrone, null, { visorColor: 0x22e8ff, thrusterColor: 0x38b6ff, hostile: false, scale: 0.95 });
+  scene.add(hangarDrone);
   const planetShine = new THREE.DirectionalLight(0x7eb6ff, 0.55);
   planetShine.position.set(-18, 4, 8);
   scene.add(planetShine);
@@ -877,6 +997,7 @@ function buildScene(renderer, canvas, attempt) {
   let evaShot = "";
   let evaInspect = { textureSize: 0, explorerLimbs: [], robots: 0, glb: false, mapsReady: false, robotSource: "", robotPos: [] };
   loadPass2Robot();
+  ensureRobotDroneModel();
   const outposts = new THREE.Group();
   scene.add(outposts);
   function seedOutposts() {
@@ -1190,6 +1311,7 @@ function buildScene(renderer, canvas, attempt) {
   }
 
   function hideCombat(keepEva = false) {
+    hangarDrone.visible = false;
     wormholePortal.visible = false;
     routeGroup.visible = false;
     shipInterior.visible = false;
@@ -1399,6 +1521,12 @@ function buildScene(renderer, canvas, attempt) {
       live.scale.setScalar(beauty ? 1.55 : lobby ? 1.15 : 1.2);
       live.position.set(beauty ? 0 : lobby ? -6.4 : 2.6, beauty ? 0 : -0.35, 0);
       live.rotation.y = beauty ? -0.85 : time * 0.45;
+      hangarDrone.visible = !lobby;
+      if (hangarDrone.visible) {
+        hangarDrone.position.set(beauty ? 2.55 : -0.15, (beauty ? 0.35 : 0.65) + Math.sin(time * 2.1) * 0.1, beauty ? 1.0 : 1.65);
+        hangarDrone.rotation.y = Math.PI * 0.82 + Math.sin(time * 0.7) * 0.18;
+        updateRobotDrone(hangarDrone, time);
+      }
       live.rotation.z = beauty ? 0.04 : Math.sin(time * 0.8) * 0.06;
       live.rotation.x = beauty ? 0.08 : 0.1;
       const parkedHome = layout === "title";
@@ -1499,6 +1627,7 @@ function buildScene(renderer, canvas, attempt) {
           mesh.rotation.z = e.faction === "alien" ? 0 : e.spin || 0;
           mesh.rotation.y = e.faction === "alien" ? 0 : Math.PI;
           if (e.faction === "alien") updateAlien(mesh, time);
+          else if (mesh.userData.isRobotDrone) updateRobotDrone(mesh, time);
           else updateStarship(mesh, time, false);
           if (e.flash > 0) mesh.scale.setScalar(1.08);
           else if (e.faction !== "alien") mesh.scale.setScalar(1);
@@ -1590,11 +1719,20 @@ function buildScene(renderer, canvas, attempt) {
       syncMap(
         actors.repairs,
         state.repairs || [],
-        (site) => makeRepairTarget(site.kind),
+        (site) => {
+          const g = makeRepairTarget(site.kind);
+          const dronePivot = new THREE.Group();
+          dronePivot.position.set(1.35, 0.35, 0);
+          g.add(dronePivot);
+          g.userData.repairDrone = dronePivot;
+          attachRobotDrone(dronePivot, null, { visorColor: 0x22e8ff, thrusterColor: 0x38b6ff, hostile: false, scale: 0.78, rotY: Math.PI * 0.5 });
+          return g;
+        },
         (mesh, site) => {
           mesh.position.set(site.x, site.y, site.z);
           mesh.rotation.y = time * 0.4;
           mesh.visible = !site.done;
+          if (mesh.userData.repairDrone) updateRobotDrone(mesh.userData.repairDrone, time);
         }
       );
       syncMap(
