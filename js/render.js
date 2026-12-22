@@ -376,7 +376,7 @@ function makeCockpitRig() {
   g.add(fallback);
 
   new GLTFLoader().load(
-    "/assets/models/vanguard_bridge_hd.glb?v=1511",
+    "./assets/models/vanguard_bridge_hd.glb?v=1511",
     (gltf) => {
       const hd = gltf.scene;
       hd.traverse((o) => {
@@ -1008,11 +1008,11 @@ function buildScene(renderer, canvas, attempt) {
   };
   const shipInterior = makeShipInterior();
   scene.add(shipInterior);
-  const rockMap = new THREE.TextureLoader().load("/assets/textures/rocky_terrain_02/rocky_terrain_02_diff_1k.jpg");
+  const rockMap = new THREE.TextureLoader().load("./assets/textures/rocky_terrain_02/rocky_terrain_02_diff_1k.jpg");
   rockMap.colorSpace = THREE.SRGBColorSpace;
   rockMap.wrapS = THREE.RepeatWrapping;
   rockMap.wrapT = THREE.RepeatWrapping;
-  const rockNormal = new THREE.TextureLoader().load("/assets/textures/rocky_terrain_02/rocky_terrain_02_nor_gl_1k.jpg");
+  const rockNormal = new THREE.TextureLoader().load("./assets/textures/rocky_terrain_02/rocky_terrain_02_nor_gl_1k.jpg");
   rockNormal.wrapS = THREE.RepeatWrapping;
   rockNormal.wrapT = THREE.RepeatWrapping;
   const boulderProto = new THREE.Group();
