@@ -1109,3 +1109,106 @@ body.touch-on .fact-card { display: none !important; }
 }
 /* v15.12: no flight controls over the title/menu screens */
 body:has(#title-screen:not(.hidden)) #touch-controls { display: none; }
+
+
+/* v15.14: iPhone modal/overlay fit - no sideways scrolling (desktop untouched) */
+@media (max-width: 950px), (max-height: 540px), (pointer: coarse) {
+  html, body, #app, #stage { max-width: 100vw; overflow-x: hidden; }
+  #stage { overflow: hidden; }
+  .overlay:not(#title-screen) {
+    padding: calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
+    justify-content: flex-start;
+    align-items: stretch;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .launcher-card, .lobby-card, .mission-card, .dock-card, .galaxy-card, .codex-card, .nav-card {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    max-height: none;
+    margin: 0 auto;
+    box-sizing: border-box;
+    overflow-x: hidden;
+    overflow-y: visible;
+    padding: 14px 12px;
+    transform: none;
+  }
+  .overlay:not(#title-screen) * { min-width: 0; max-width: 100%; box-sizing: border-box; }
+  .overlay:not(#title-screen) img, .overlay:not(#title-screen) canvas, .overlay:not(#title-screen) svg { max-width: 100%; height: auto; }
+  .overlay:not(#title-screen) h2, .overlay:not(#title-screen) h3, .overlay:not(#title-screen) p,
+  .overlay:not(#title-screen) b, .overlay:not(#title-screen) span, .overlay:not(#title-screen) label { overflow-wrap: anywhere; white-space: normal; }
+  .overlay:not(#title-screen) button { white-space: normal; min-height: 40px; }
+  .launcher-card header, .lobby-card header, .mission-card header, .galaxy-card header, .codex-card header, .nav-card header {
+    display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 8px;
+    position: sticky; top: -14px; z-index: 3; padding: 6px 0; background: rgba(6, 10, 22, 0.96);
+  }
+  .launcher-card header > :first-child, .lobby-card header > :first-child, .mission-card header > :first-child,
+  .galaxy-card header > :first-child, .codex-card header > :first-child, .nav-card header > :first-child { flex: 1 1 auto; min-width: 0; }
+  .launcher-card header button, .lobby-card header button, .mission-card header button,
+  .galaxy-card header button, .codex-card header button, .nav-card header button { flex: 0 0 auto; width: auto; min-width: 64px; }
+  .overlay:not(#title-screen) [class*="grid"], .overlay:not(#title-screen) .slots, .lobby-card > div, .lobby-card .panel {
+    grid-template-columns: 1fr !important;
+  }
+  .lobby-card > div { display: grid; gap: 10px; }
+  .overlay:not(#title-screen) .row, .overlay:not(#title-screen) .join-row, .overlay:not(#title-screen) [class*="actions"], .overlay:not(#title-screen) footer { flex-wrap: wrap; }
+  .join-row input { flex: 1 1 110px; }
+  #color-row, .emblem-grid, [id*="emblem"] { flex-wrap: wrap; }
+  .overlay:not(#title-screen) [style*="grid-template-columns: repeat(8"] { grid-template-columns: repeat(auto-fill, minmax(32px, 1fr)) !important; }
+  .bossbar { width: min(520px, calc(100vw - 32px)); }
+  .mission-guide-copy { min-width: 0; }
+  #hud-wing { min-width: 0; }
+  #mission-objective-text { max-width: calc(100vw - 80px); }
+}
+/* wide grids in landscape phones can use two columns */
+@media (max-height: 540px) and (min-width: 700px) {
+  .overlay:not(#title-screen) .mission-grid { grid-template-columns: 1fr 1fr !important; }
+}
+/* v15.14: portrait HUD buttons sit above the touch stick and FIRE/BOOST/MISSILE/COCKPIT */
+@media (max-width: 600px) and (orientation: portrait) {
+  .hud-cluster {
+    bottom: calc(300px + env(safe-area-inset-bottom));
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    max-width: calc(50vw - 14px);
+  }
+  .hud-cluster.left { left: calc(8px + env(safe-area-inset-left)); }
+  .hud-cluster.right { right: calc(8px + env(safe-area-inset-right)); }
+  .hud-cluster button { font-size: 10px !important; padding: 4px 5px !important; min-height: 28px; letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.touch-on .hud-cluster { bottom: calc(282px + env(safe-area-inset-bottom)); }
+}
+
+@media (max-width: 950px), (max-height: 540px), (pointer: coarse) {
+  #lobby-screen.lobby-overlay { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px; }
+  #lobby-screen .lobby-hero { width: 100%; flex: 0 0 auto; margin: 0; align-self: stretch; }
+  #lobby-screen .lobby-hero h1 { font-size: 24px; }
+  #lobby-screen .lobby-card { flex: 0 0 auto; }
+  #lobby-screen .colors, #lobby-screen .classes { display: flex; flex-wrap: wrap; gap: 6px; }
+}
+@media (max-height: 540px) { #lobby-screen .lobby-hero .tag { display: none; } }
+@media (max-width: 950px), (max-height: 540px), (pointer: coarse) {
+  .hud-bottom { max-width: 100%; overflow: hidden; }
+  .hud-bottom > div { overflow: hidden; min-width: 0; flex-shrink: 1; }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  .hud-bottom { font-size: 10px; gap: 6px; padding-left: 8px; padding-right: 8px; }
+  .hud-bottom .bar { width: 30px; margin: 0 4px 0 3px; }
+  #hud-speed, .ship-call i { display: none; }
+}
+@media (max-width: 950px), (max-height: 540px), (pointer: coarse) {
+  #hud-wing { max-width: 46vw; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .hud-top { max-width: 100%; overflow: hidden; }
+}
+@media (max-width: 950px), (max-height: 540px), (pointer: coarse) {
+  .overlay:not(#title-screen) .logo-grid { grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)) !important; }
+  .overlay:not(#title-screen):not(.hidden) { z-index: 30; }
+  body:has(.overlay:not(#title-screen):not(.hidden)) #touch-controls,
+  body:has(.overlay:not(#title-screen):not(.hidden)) .hud-cluster,
+  body:has(.overlay:not(#title-screen):not(.hidden)) .mission-guide,
+  body:has(.overlay:not(#title-screen):not(.hidden)) .touch-stick { display: none !important; }
+}
+@media (max-width: 950px), (max-height: 540px), (pointer: coarse) {
+  .overlay:not(#title-screen) { padding-top: calc(52px + env(safe-area-inset-top)); }
+}
+@media (max-height: 540px) { .overlay:not(#title-screen) { padding-top: calc(10px + env(safe-area-inset-top)); padding-left: calc(150px + env(safe-area-inset-left)); } }
