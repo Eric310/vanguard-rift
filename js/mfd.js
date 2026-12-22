@@ -963,7 +963,7 @@ export function createCockpitMFDs() {
     ctx.font = `700 11px ${FONT}`;
     ctx.fillText(`HOSTILES: ${((state && state.enemies) || []).length}`, bx, sy + 160);
 
-    // Lower: Live Mission Objectives & 184s Stage Timer
+    // Lower: Live Mission Objectives & Stage Timer (15m Stage 1, 10m later)
     const mx2 = 18, my2 = 244, mw = W - 36, mh = 102;
     ctx.fillStyle = C.panel;
     ctx.fillRect(mx2, my2, mw, mh);
@@ -972,7 +972,7 @@ export function createCockpitMFDs() {
 
     const stageNum = (state && state.stage) || 1;
     const stTime = (state && state.stageTime) || 0;
-    const stageLimit = 184;
+    const stageLimit = (state && state.stageLimit) || 184;
     ctx.font = `700 13px ${FONT}`;
     ctx.textAlign = "left";
     ctx.fillStyle = C.cyan;

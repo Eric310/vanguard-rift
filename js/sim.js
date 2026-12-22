@@ -2775,7 +2775,8 @@ function director(world, dt) {
       world.progress = clamp(have / world.objectiveNeed, 0, 1);
       return;
     }
-    world.progress = clamp(world.stageTime / 184, 0, 1);
+    const limit = stageLimitFor(world);
+    world.progress = clamp(world.stageTime / limit, 0, 1);
     updateVoyage(world, dt);
     updateChain(world, dt, true);
     if (world.steps && world.steps.length && !world.chainDone) {
@@ -2792,7 +2793,7 @@ function director(world, dt) {
     }
     world.spawnAcc += dt;
     const interval = Math.max(0.38, 0.85 - world.stage * 0.06);
-    if (world.spawnAcc >= interval && world.stageTime < 180) {
+    if (world.spawnAcc >= interval && world.stageTime < limit - 4) {
       world.spawnAcc = 0;
       const roll = world.rand();
       const x = (world.rand() - 0.5) * 16;
@@ -2804,16 +2805,16 @@ function director(world, dt) {
       else if (roll < 0.7) spawnEnemy(world, "interceptor", x, y, z);
       else if (roll < 0.86) spawnEnemy(world, "drone", x, y, z);
       else spawnEnemy(world, "gunship", x * 0.6, y, z);
-      world.wave = 1 + Math.min(4, (world.stageTime / 40) | 0);
+      world.wave = 1 + Math.min(4, (world.stageTime / (limit / 4.6)) | 0);
     }
-    if (world.arena && world.stageTime >= 168) {
+    if (world.arena && world.stageTime >= limit * (168 / 184)) {
       world.phase = "clear";
       world.phaseTimer = 4;
       world.banner = "ARENA CLEAR  ·  OPEN GALAXY MAP";
       world.bannerTimer = 3.2;
       return;
     }
-    if (world.arena && world.stageTime >= 144 && !world.boss) {
+    if (world.arena && world.stageTime >= limit * (144 / 184) && !world.boss) {
       world.phase = "warning";
       world.phaseTimer = 2.4;
       world.banner = "WARNING  ·  DREADNOUGHT";
@@ -2821,7 +2822,7 @@ function director(world, dt) {
       pushEvent(world, { kind: "bossWarn" });
       return;
     }
-    if (world.stageTime >= 184) {
+    if (world.stageTime >= limit) {
       world.phase = "warning";
       world.phaseTimer = 2.8;
       world.banner = `WARNING  ·  ${stageInfo(world.stage).boss}`;
@@ -2923,10 +2924,18 @@ export function stepWorld(world, dt) {
   return world;
 }
 
+/** v15.13 beginner-friendly mission timers: 15 min for Stage 1, 10 min for later stages. */
+export const STAGE1_LIMIT = 900;
+export const STAGE_LIMIT = 600;
+export function stageLimitFor(world) {
+  return (world && (world.stage || 1) <= 1) ? STAGE1_LIMIT : STAGE_LIMIT;
+}
+
 export function snapshot(world) {
   return {
     time: world.time,
     stageTime: world.stageTime || 0,
+    stageLimit: stageLimitFor(world),
     z: world.z,
     stage: world.stage,
     stageName: world.stageName,
