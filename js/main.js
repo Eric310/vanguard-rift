@@ -9,7 +9,7 @@ import { GALAXIES, galaxyById } from "./galaxies.js";
 import { CITIES } from "./cities.js";
 import { createRenderer } from "./render.js";
 import { createAudio } from "./audio.js";
-import { createNet } from "./net.js";
+import { createNet, apiBase } from "./net.js";
 import { SHIP_COLORS, SHIP_CLASSES, HULL_PATTERNS, TRAIL_COLORS, colorById, sanitizeHullColor, sanitizePattern, sanitizeTrail } from "./ships.js";
 import { createNav } from "./nav.js";
 import { createVoice } from "./voice.js";
@@ -391,6 +391,9 @@ function renderMissions() {
   renderMissionList(document.getElementById("dock-missions"), mode !== "coop" || (lobby && net.playerId === lobby.hostId));
 }
 
+const MISSION_FETCH_TIMEOUT_MS = 7000;
+let staticMissions = [];
+
 function loadLocalMissions() {
   try { return JSON.parse(localStorage.getItem("vr_static_missions") || "[]") || []; } catch { return []; }
 }
@@ -398,23 +401,62 @@ function saveLocalMissions(list) {
   try { localStorage.setItem("vr_static_missions", JSON.stringify(list.slice(-24))); } catch {}
 }
 
-async function refreshMissions() {
-  try {
-    const res = await fetch("./missions.json");
-    if (res.ok) {
-      const data = await res.json();
-      const baseList = Array.isArray(data.missions) ? data.missions : [];
-      const local = loadLocalMissions();
-      const seen = new Set(baseList.map((m) => m.id));
-      missions = [...baseList, ...local.filter((m) => !seen.has(m.id))];
-    } else {
-      missions = loadLocalMissions();
-    }
-    renderMissions();
-  } catch {
-    missions = loadLocalMissions();
-    renderMissions();
+function setMissionStatus(text) {
+  const form = document.getElementById("mission-form");
+  if (!form) return;
+  let el = document.getElementById("mission-sync-status");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "mission-sync-status";
+    el.className = "mission-item";
+    el.style.opacity = "0.85";
+    el.style.fontSize = "0.85em";
+    form.insertAdjacentElement("afterend", el);
   }
+  el.textContent = text || "";
+  el.style.display = text ? "" : "none";
+}
+
+async function fetchJsonWithTimeout(url, options = {}, timeoutMs = MISSION_FETCH_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { ...options, signal: controller.signal });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function mergeMissions(baseList, serverList, localList) {
+  const out = [];
+  const seen = new Set();
+  for (const list of [serverList || [], baseList || [], localList || []]) {
+    for (const m of list) {
+      if (!m || !m.id || seen.has(m.id)) continue;
+      seen.add(m.id);
+      out.push(m);
+    }
+  }
+  return out;
+}
+
+async function refreshMissions() {
+  const local = loadLocalMissions();
+  const baseUrl = apiBase();
+  const [staticData, serverData] = await Promise.all([
+    fetchJsonWithTimeout("./missions.json", {}, 4000),
+    fetchJsonWithTimeout(`${baseUrl}/missions`, {}, MISSION_FETCH_TIMEOUT_MS),
+  ]);
+  if (staticData && Array.isArray(staticData.missions)) staticMissions = staticData.missions;
+  const serverList = serverData && Array.isArray(serverData.missions) ? serverData.missions : null;
+  missions = mergeMissions(staticMissions, serverList || [], local);
+  if (serverList) setMissionStatus(`Shared board live · ${serverList.length} server sortie${serverList.length === 1 ? "" : "s"}`);
+  else setMissionStatus("Offline mode · showing local & default sorties");
+  renderMissions();
 }
 
 const DOCK_LABELS = {
@@ -1098,7 +1140,7 @@ async function ensureNet() {
       voice.setLocalId(net.playerId);
       if (voice.enabled && msg.players) voice.syncPeers(msg.players.map((player) => player.id));
       if (msg.startStage) startStage = msg.startStage;
-      if (msg.missions) missions = msg.missions;
+      if (msg.missions) missions = mergeMissions(staticMissions, msg.missions, loadLocalMissions());
       paintSectors();
       renderSlots();
       renderMissions();
@@ -1109,7 +1151,7 @@ async function ensureNet() {
       }
     },
     missions(msg) {
-      missions = msg.missions || [];
+      missions = mergeMissions(staticMissions, msg.missions || [], loadLocalMissions());
       renderMissions();
     },
     created(msg) {
@@ -1705,7 +1747,16 @@ function drawFrame(dt) {
         hit.score = state.score;
         saveLocalMissions(local);
       }
-      refreshMissions();
+      const missionId = String(state.missionId);
+      if (!missionId.startsWith("local-")) {
+        fetchJsonWithTimeout(`${apiBase()}/missions/complete`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ id: missionId, callsign: callsignInput.value || "Pilot", score: state.score || 0 }),
+        }).finally(() => refreshMissions());
+      } else {
+        refreshMissions();
+      }
     }
   } else if (mode === "coop") {
     inputAcc += dt;
@@ -1772,20 +1823,41 @@ document.getElementById("btn-missions").addEventListener("click", () => {
   audio.ui();
   renderMissions();
   show("missions");
+  refreshMissions();
 });
 document.getElementById("btn-mission-close").addEventListener("click", () => show(lobby ? "lobby" : "title"));
 document.getElementById("mission-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const mission = {
-    title: document.getElementById("mission-title").value,
-    briefing: document.getElementById("mission-brief").value,
+    title: document.getElementById("mission-title").value.trim(),
+    briefing: document.getElementById("mission-brief").value.trim(),
     dest: document.getElementById("mission-dest").value,
     objective: document.getElementById("mission-objective").value,
     faction: document.getElementById("mission-faction").value,
     difficulty: document.getElementById("mission-diff").value,
   };
-  if (lobby && net.connected) net.mission(mission);
-  else {
+  if (!mission.title || !mission.briefing) {
+    setMissionStatus("Please enter both a mission title and briefing.");
+    return;
+  }
+  if (lobby && net.connected) {
+    net.mission(mission);
+    setMissionStatus("Mission shared live with squadron");
+    audio.ui();
+    return;
+  }
+  setMissionStatus("Posting mission to shared board...");
+  const saved = await fetchJsonWithTimeout(`${apiBase()}/missions`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ mission, callsign: callsignInput.value || "Pilot" }),
+  });
+  if (saved && saved.mission) {
+    missions = mergeMissions(staticMissions, [saved.mission, ...missions], loadLocalMissions());
+    renderMissions();
+    setMissionStatus(`Shared live across devices · "${saved.mission.title}"`);
+    refreshMissions();
+  } else {
     const local = loadLocalMissions();
     local.push({
       id: "local-" + Date.now(),
@@ -1796,7 +1868,9 @@ document.getElementById("mission-form").addEventListener("submit", async (e) => 
       author: callsignInput.value || "Pilot",
     });
     saveLocalMissions(local);
-    await refreshMissions();
+    missions = mergeMissions(staticMissions, missions, local);
+    renderMissions();
+    setMissionStatus("Offline · saved locally in this browser");
   }
   audio.ui();
 });

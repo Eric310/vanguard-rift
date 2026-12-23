@@ -1,11 +1,26 @@
 /** WebSocket client for hangar rooms and co-op snapshots. */
 
+const RAILWAY_WS = "wss://vanguard-rift-ws-production.up.railway.app/ws";
+const RAILWAY_HTTP = "https://vanguard-rift-ws-production.up.railway.app";
+
+export function apiBase() {
+  try {
+    const override = new URLSearchParams(location.search).get("ws");
+    if (override) {
+      const u = new URL(override);
+      if (u.protocol === "ws:" || u.protocol === "wss:") {
+        return `${u.protocol === "wss:" ? "https:" : "http:"}//${u.host}`;
+      }
+    }
+  } catch {}
+  if (location.hostname.endsWith(".github.io")) return RAILWAY_HTTP;
+  return "";
+}
+
 export function createNet() {
   let socket = null;
   let handlers = {};
   let playerId = null;
-
-  const RAILWAY_WS = "wss://vanguard-rift-ws-production.up.railway.app/ws";
   const CONNECT_TIMEOUT_MS = 20000;
   const RETRY_DELAY_MS = 1000;
 

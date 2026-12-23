@@ -1,6 +1,7 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
 import {
@@ -61,6 +62,11 @@ const MIME = {
 
 const rooms = new Map();
 const clients = new Map();
+const MAX_MISSIONS = 200;
+const MISSIONS_FILE = process.env.MISSIONS_FILE || path.join(os.tmpdir(), "vanguard-rift-missions.json");
+const RATE_WINDOW_MS = 10 * 60 * 1000;
+const RATE_MAX_POSTS = 20;
+const postRateByIp = new Map();
 const missionBoard = [];
 let nextClient = 1;
 let nextMission = 1;
@@ -76,12 +82,81 @@ function publicMission(m) {
     faction: m.faction,
     status: m.status,
     callsign: m.callsign || "",
+    author: m.author || "Pilot",
     score: m.score || 0,
+    createdAt: m.createdAt || 0,
   };
 }
 
+function saveMissionBoard() {
+  try {
+    const tmp = `${MISSIONS_FILE}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify({ missions: missionBoard }, null, 2), "utf8");
+    fs.renameSync(tmp, MISSIONS_FILE);
+  } catch {}
+}
+
+function loadMissionBoard() {
+  try {
+    if (!fs.existsSync(MISSIONS_FILE)) return;
+    const parsed = JSON.parse(fs.readFileSync(MISSIONS_FILE, "utf8"));
+    const list = Array.isArray(parsed && parsed.missions) ? parsed.missions : [];
+    for (const item of list.slice(-MAX_MISSIONS)) {
+      if (!item || typeof item !== "object") continue;
+      const clean = sanitizeMission(item);
+      const id = typeof item.id === "string" && /^m\d+$/.test(item.id) ? item.id : `m${nextMission++}`;
+      const num = Number(id.slice(1));
+      if (Number.isFinite(num) && num >= nextMission) nextMission = num + 1;
+      missionBoard.push({
+        id,
+        ...clean,
+        status: item.status === "solved" ? "solved" : item.status === "active" ? "active" : "open",
+        callsign: sanitizeName(item.callsign || ""),
+        score: Math.max(0, Math.min(9999999, Number(item.score) || 0)),
+        author: sanitizeName(item.author || "Pilot"),
+        createdAt: Number(item.createdAt) || Date.now(),
+      });
+    }
+  } catch {}
+}
+loadMissionBoard();
+
+function checkPostRate(req) {
+  const fwd = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+  const ip = fwd || (req.socket && req.socket.remoteAddress) || "unknown";
+  const now = Date.now();
+  if (postRateByIp.size > 1000) {
+    for (const [k, list] of postRateByIp) {
+      const kept = list.filter((t) => now - t < RATE_WINDOW_MS);
+      if (kept.length) postRateByIp.set(k, kept);
+      else postRateByIp.delete(k);
+    }
+  }
+  const recent = (postRateByIp.get(ip) || []).filter((t) => now - t < RATE_WINDOW_MS);
+  if (recent.length >= RATE_MAX_POSTS) {
+    postRateByIp.set(ip, recent);
+    return false;
+  }
+  recent.push(now);
+  postRateByIp.set(ip, recent);
+  return true;
+}
+
+function validateMissionInput(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return "Invalid mission payload";
+  const rawTitle = String(raw.title || "").replace(/[^\w \-.,'!?]/g, "").trim();
+  const rawBrief = String(raw.briefing || "").replace(/[^\w \-.,'!?]/g, "").trim();
+  if (!rawTitle) return "Mission title is required";
+  if (!rawBrief) return "Mission briefing is required";
+  return null;
+}
+
 function addMission(raw, callsign) {
-  if (missionBoard.length >= 24) missionBoard.shift();
+  if (missionBoard.length >= MAX_MISSIONS) {
+    const solvedIdx = missionBoard.findIndex((m) => m.status === "solved");
+    if (solvedIdx >= 0) missionBoard.splice(solvedIdx, 1);
+    else missionBoard.shift();
+  }
   const clean = sanitizeMission(raw);
   const mission = {
     id: `m${nextMission++}`,
@@ -89,9 +164,11 @@ function addMission(raw, callsign) {
     status: "open",
     callsign: "",
     score: 0,
-    author: callsign || "Pilot",
+    author: sanitizeName(callsign || "Pilot"),
+    createdAt: Date.now(),
   };
   missionBoard.push(mission);
+  saveMissionBoard();
   return mission;
 }
 
@@ -552,7 +629,7 @@ function readBody(req) {
     let size = 0;
     req.on("data", (chunk) => {
       size += chunk.length;
-      if (size > 8192) {
+      if (size > 16384) {
         reject(new Error("too large"));
         req.destroy();
         return;
@@ -601,17 +678,31 @@ function serveStatic(req, res) {
     return;
   }
   if (url.pathname === "/missions" && req.method === "POST") {
+    if (!checkPostRate(req)) {
+      res.writeHead(429, { "content-type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ error: "Too many missions posted; try again shortly." }));
+      return;
+    }
     readBody(req)
       .then((text) => {
         const body = JSON.parse(text || "{}");
-        const mission = addMission(body.mission || body, sanitizeName(body.callsign));
+        const raw = body && typeof body === "object" && body.mission && typeof body.mission === "object" ? body.mission : body;
+        const err = validateMissionInput(raw);
+        if (err) {
+          res.writeHead(400, { "content-type": "application/json; charset=utf-8" });
+          res.end(JSON.stringify({ error: err }));
+          return;
+        }
+        const author = sanitizeName((body && (body.callsign || body.author)) || (raw && (raw.author || raw.callsign)) || "Pilot");
+        const mission = addMission(raw, author);
         broadcastBoard();
-        res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
+        res.writeHead(201, { "content-type": "application/json; charset=utf-8" });
         res.end(JSON.stringify({ mission: publicMission(mission) }));
       })
-      .catch(() => {
-        res.writeHead(400, { "content-type": "application/json; charset=utf-8" });
-        res.end(JSON.stringify({ error: "bad mission" }));
+      .catch((err) => {
+        const status = err && err.message === "too large" ? 413 : 400;
+        res.writeHead(status, { "content-type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ error: status === 413 ? "payload too large" : "bad mission" }));
       });
     return;
   }
@@ -619,19 +710,22 @@ function serveStatic(req, res) {
     readBody(req)
       .then((text) => {
         const body = JSON.parse(text || "{}");
-        const mission = missionBoard.find((m) => m.id === body.id);
+        const id = typeof body.id === "string" ? body.id.slice(0, 32) : "";
+        const mission = id ? missionBoard.find((m) => m.id === id) : null;
         if (mission) {
           mission.status = "solved";
           mission.callsign = sanitizeName(body.callsign);
           mission.score = Math.max(0, Math.min(9999999, Number(body.score) || 0));
+          saveMissionBoard();
           broadcastBoard();
         }
         res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
-        res.end(JSON.stringify({ ok: true }));
+        res.end(JSON.stringify({ ok: true, found: !!mission }));
       })
-      .catch(() => {
-        res.writeHead(400);
-        res.end("bad request");
+      .catch((err) => {
+        const status = err && err.message === "too large" ? 413 : 400;
+        res.writeHead(status, { "content-type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ error: status === 413 ? "payload too large" : "bad request" }));
       });
     return;
   }
@@ -718,6 +812,7 @@ setInterval(() => {
         const lead = room.world.players[0];
         mission.callsign = lead ? lead.name : "Pilot";
         mission.score = room.world.score;
+        saveMissionBoard();
         broadcastBoard();
       }
     }
