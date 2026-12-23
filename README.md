@@ -82,7 +82,9 @@ Worlds use bundled equirectangular maps in `public/textures/`, served locally so
 - Phobos and Europa: USGS Viking and Galileo/Voyager mosaics.
 - Mars, Jupiter, Saturn, Earth clouds, night lights, and the ocean specular mask: Solar System Scope, CC BY 4.0, based on NASA imagery. Credit: Solar System Scope.
 
-See `CREDITS.md` and `public/textures/ATTRIBUTION.txt`.
+Nine flagship Solar System worlds (Earth, Moon, Mars, Mercury, Jupiter, Europa, Saturn, Titan, and Pluto) also use **streamed GPU-compressed KTX2 LOD pyramids** (`textures/lod/`) grounded in real NASA and ESA orbital, orbiter, and lander/rover photography — loading tiny 512px starter maps at boot and streaming up to 2K on phones or 4K + close-up surface detail on desktop.
+
+See `CREDITS.md` and `textures/ATTRIBUTION.txt` for full mission archive attributions and licences.
 
 ## Contribute
 

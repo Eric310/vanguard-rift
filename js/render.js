@@ -744,7 +744,7 @@ function buildScene(renderer, canvas, attempt) {
   const rim = new THREE.DirectionalLight(0x5cf0ff, 0.22);
   rim.position.set(-8, 2, 10);
   scene.add(hemi, key, rim);
-  const planets = createPlanetField(scene, renderer.capabilities.getMaxAnisotropy());
+  const planets = createPlanetField(scene, renderer.capabilities.getMaxAnisotropy(), renderer);
   const wormholePortal = createWormholePortal();
   scene.add(wormholePortal);
   const reentry = createReentryScene(renderer);
@@ -868,6 +868,7 @@ function buildScene(renderer, canvas, attempt) {
   }
 
   function present() {
+    if (planets && planets.updateLod) planets.updateLod(camera.position);
     try {
       if (useComposer && composer) composer.render();
       else renderer.render(scene, camera);

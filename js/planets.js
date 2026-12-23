@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { WORLD_LOOK, makeWorldCanvas } from "./galaxies.js";
+import { createTextureLodManager, LOD_BODIES } from "./textureLod.js";
 
 const TEX = "./textures/";
 const MODELS = "./assets/models/";
@@ -103,13 +104,17 @@ function makeEarthNightShell(nightTex) {
   return mesh;
 }
 
-export function createPlanetField(scene, maxAnisotropy = 16) {
+export function createPlanetField(scene, maxAnisotropy = 16, renderer = null) {
   const loader = new THREE.TextureLoader();
   const gltfLoader = new GLTFLoader();
   const root = new THREE.Group();
   scene.add(root);
 
   const aniso = Math.max(4, Math.min(16, maxAnisotropy || 16));
+  const lod = createTextureLodManager({ renderer, maxAnisotropy: aniso });
+  const placeholderTex = new THREE.DataTexture(new Uint8Array([96, 102, 112, 255]), 1, 1, THREE.RGBAFormat);
+  placeholderTex.colorSpace = THREE.SRGBColorSpace;
+  placeholderTex.needsUpdate = true;
 
   function loadTex(file, srgb = true) {
     const tex = loader.load(TEX + file);
@@ -127,9 +132,7 @@ export function createPlanetField(scene, maxAnisotropy = 16) {
     const surface = new THREE.Mesh(
       sphere(1, 128),
       new THREE.MeshPhongMaterial({
-        map: loadTex("earth.jpg", true),
-        bumpMap: loadTex("earth.jpg", false),
-        bumpScale: 0.018,
+        map: placeholderTex,
         specularMap: loadTex("earth_specular.jpg", false),
         specular: new THREE.Color(0x3a5a7a),
         shininess: 18,
@@ -165,10 +168,7 @@ export function createPlanetField(scene, maxAnisotropy = 16) {
     const fallback = new THREE.Mesh(
       sphere(1, 128),
       new THREE.MeshStandardMaterial({
-        map: loadTex("moon.jpg", true),
-        bumpMap: loadTex("moon_bump.jpg", false),
-        bumpScale: 0.065,
-        normalMap: loadTex("moon_normal.jpg", false),
+        map: placeholderTex,
         normalScale: new THREE.Vector2(1.85, 1.85),
         roughness: 0.93,
         metalness: 0.02,
@@ -209,6 +209,7 @@ export function createPlanetField(scene, maxAnisotropy = 16) {
         group.add(hd);
         group.userData.surface = hd;
         group.userData.blenderLoaded = true;
+        lod.reapplyBody("moon");
       },
       undefined,
       () => {}
@@ -217,12 +218,13 @@ export function createPlanetField(scene, maxAnisotropy = 16) {
   }
 
   function makeBody(file, opts = {}) {
-    const map = loadTex(file, true);
+    const useLod = Boolean(opts.lodId && LOD_BODIES.has(opts.lodId));
+    const map = useLod ? placeholderTex : loadTex(file, true);
     const rocky = (opts.roughness ?? 0.86) > 0.65;
     const mat = new THREE.MeshStandardMaterial({
       map,
-      bumpMap: rocky ? loadTex(file, false) : null,
-      bumpScale: rocky ? (opts.bumpScale ?? 0.055) : 0,
+      bumpMap: !useLod && rocky ? loadTex(file, false) : null,
+      bumpScale: !useLod && rocky ? (opts.bumpScale ?? 0.055) : 0,
       roughness: opts.roughness ?? 0.86,
       metalness: opts.metalness ?? 0.03,
       fog: false,
@@ -262,6 +264,7 @@ export function createPlanetField(scene, maxAnisotropy = 16) {
           group.add(hd);
           group.userData.surface = hd;
           group.userData.blenderLoaded = true;
+          if (opts.lodId) lod.reapplyBody(opts.lodId);
         },
         undefined,
         () => {}
@@ -321,7 +324,7 @@ export function createPlanetField(scene, maxAnisotropy = 16) {
   }
 
   function makeSaturn() {
-    const group = makeGiant("saturn.jpg", 1, { shear: 0.0042, contrast: 1.32, sat: 1.45, rim: 0xf2d090, rimAmt: 0.10 });
+    const group = makeGiant(placeholderTex, 1, { shear: 0.0042, contrast: 1.32, sat: 1.45, rim: 0xf2d090, rimAmt: 0.10 });
     const ringTex = loadTex("saturn_ring.png", true);
     ringTex.wrapS = THREE.ClampToEdgeWrapping;
     const geo = new THREE.RingGeometry(1.28, 2.42, 192, 4);
@@ -480,7 +483,7 @@ export function createPlanetField(scene, maxAnisotropy = 16) {
   }
 
   function makeJupiter() {
-    const map = loadTex("jupiter.jpg", true);
+    const map = placeholderTex;
     map.wrapS = THREE.RepeatWrapping;
     map.wrapT = THREE.ClampToEdgeWrapping;
     const jupMat = new THREE.ShaderMaterial({
@@ -591,25 +594,25 @@ export function createPlanetField(scene, maxAnisotropy = 16) {
   const bodies = {
     earth: makeEarth(),
     moon: makeMoon(),
-    mars: makeBody("mars.jpg", { rim: 0xff8a62, rimIntensity: 0.38, spinY: 1.1, blenderGlb: "vanguard_mars_hd.glb" }),
+    mars: makeBody("mars.jpg", { lodId: "mars", rim: 0xff8a62, rimIntensity: 0.38, spinY: 1.1, blenderGlb: "vanguard_mars_hd.glb" }),
     phobos: makeBody("phobos.jpg", { segs: 80, scale: [1.22, 0.9, 1.04], roughness: 0.95, blenderGlb: "vanguard_phobos_hd.glb" }),
     deimos: makeBody("phobos.jpg", { segs: 72, scale: [1.18, 0.88, 0.96], roughness: 0.95, blenderGlb: "vanguard_deimos_hd.glb" }),
     jupiter: makeJupiter(),
-    europa: makeBody("europa.jpg", { segs: 96, roughness: 0.58, bumpScale: 0.045, rim: 0xd8ecff, rimIntensity: 0.24, noHaze: true }),
+    europa: makeBody("europa.jpg", { lodId: "europa", segs: 96, roughness: 0.58, bumpScale: 0.045, rim: 0xd8ecff, rimIntensity: 0.24, noHaze: true }),
     saturn: makeSaturn(),
-    mercury: makeBody("mercury.jpg", { segs: 128, roughness: 0.93, bumpScale: 0.06, spinY: 0.5, blenderGlb: "vanguard_mercury_hd.glb" }),
+    mercury: makeBody("mercury.jpg", { lodId: "mercury", segs: 128, roughness: 0.93, bumpScale: 0.06, spinY: 0.5, blenderGlb: "vanguard_mercury_hd.glb" }),
     venus: makeVenus(),
     io: makeBody("io.jpg", { segs: 96, roughness: 0.82, bumpScale: 0.05 }),
     ganymede: makeBody("ganymede.jpg", { segs: 96, roughness: 0.86, bumpScale: 0.05 }),
     callisto: makeBody("callisto.jpg", { segs: 96, roughness: 0.9, bumpScale: 0.055 }),
-    titan: makeBody("titan.jpg", { segs: 96, roughness: 0.82, bumpScale: 0.04, rim: 0xd8a24c, rimPower: 4.8, rimIntensity: 0.12, noHaze: true }),
+    titan: makeBody("titan.jpg", { lodId: "titan", segs: 96, roughness: 0.82, bumpScale: 0.04, rim: 0xd8a24c, rimPower: 4.8, rimIntensity: 0.12, noHaze: true }),
     enceladus: makeBody("enceladus.jpg", { segs: 96, roughness: 0.76, bumpScale: 0.055, rim: 0xc4e8ff, rimPower: 5.0, rimIntensity: 0.09, noHaze: true }),
     uranus: makeUranus(),
     titania: makeBody("titania.jpg", { segs: 96, roughness: 0.86, bumpScale: 0.05 }),
     miranda: makeBody("miranda.jpg", { segs: 96, roughness: 0.88, bumpScale: 0.055 }),
     neptune: makeGiant("neptune.jpg", 3, { shear: 0.0048, contrast: 1.30, sat: 1.35, rim: 0x4a82ff, rimAmt: 0.26 }),
     triton: makeBody("triton.jpg", { segs: 96, roughness: 0.8, bumpScale: 0.05, rim: 0xd8d0e8, rimIntensity: 0.18, noHaze: true }),
-    pluto: makeBody("pluto.jpg", { segs: 112, roughness: 0.86, bumpScale: 0.05, blenderGlb: "vanguard_pluto_hd.glb" }),
+    pluto: makeBody("pluto.jpg", { lodId: "pluto", segs: 112, roughness: 0.86, bumpScale: 0.05, blenderGlb: "vanguard_pluto_hd.glb" }),
     charon: makeBody("pluto.jpg", { segs: 96, roughness: 0.91, bumpScale: 0.05, blenderGlb: "vanguard_charon_hd.glb" }),
     veyra: makeCanvasBody("veyra"),
     nyx: makeCanvasBody("nyx"),
@@ -618,9 +621,12 @@ export function createPlanetField(scene, maxAnisotropy = 16) {
     cinder: makeCanvasBody("cinder"),
     brim: makeCanvasBody("brim"),
   };
-  for (const body of Object.values(bodies)) {
+  for (const [id, body] of Object.entries(bodies)) {
     body.visible = false;
     root.add(body);
+    if (LOD_BODIES.has(id)) {
+      lod.registerBody(id, body, { fallbackFile: id + ".jpg" });
+    }
   }
 
   function hideAll() {
@@ -720,5 +726,9 @@ export function createPlanetField(scene, maxAnisotropy = 16) {
     return out;
   }
 
-  return { place, placeWarp, placeFlyover, labelPoints, hideAll, bodies };
+  function updateLod(cameraPos) {
+    lod.update(cameraPos);
+  }
+
+  return { place, placeWarp, placeFlyover, labelPoints, hideAll, updateLod, lod, bodies };
 }
