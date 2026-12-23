@@ -1755,6 +1755,7 @@ function drawFrame(dt) {
       interiorWalk = Math.max(-4, Math.min(4, interiorWalk));
       renderer.drawInterior(world.time, interiorDeck, interiorWalk);
       show("play");
+      mode = "solo";
       updateHud(state, localId);
     } else {
       renderer.draw(state, localId, world.time, dt, nav.course());
