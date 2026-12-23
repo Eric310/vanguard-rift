@@ -1,0 +1,19 @@
+{
+  "name": "vanguard-rift",
+  "version": "1.0.1",
+  "description": "Vanguard Rift — Multiplayer Space Exploration & Science Adventure",
+  "type": "module",
+  "main": "server.js",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "build": "node --check server.js && node --check js/sim.js && node --check js/render.js && node --check js/planets.js && node --check js/main.js && node --check js/audio.js && node --check js/net.js && node --check js/ships.js && node --check js/starship.js && node --check js/aliens.js && node --check js/cities.js && node --check js/galaxies.js && node --check js/recon.js && node --check js/dyson.js && node --check js/command.js && node --check js/backdrop.js && node --check js/solar.js && node --check js/codex.js && node --check js/interior.js && node --check js/stations.js && node --check js/nav.js && node --check js/voice.js && node --check js/touch.js && node --check js/guide.js && node --check js/eva.js && node --check js/robots.js && node --check js/surface.js && node --check js/pass2.js && node --check js/skim.js && node --check js/learn.js && node --check js/emblems.js && node --check js/audio.js"
+  },
+  "dependencies": {
+    "three": "^0.170.0",
+    "ws": "^8.18.3"
+  }
+}
