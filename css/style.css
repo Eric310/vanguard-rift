@@ -1216,3 +1216,35 @@ body:has(#title-screen:not(.hidden)) #touch-controls { display: none; }
   .overlay:not(#title-screen) { padding-top: calc(52px + env(safe-area-inset-top)); }
 }
 @media (max-height: 540px) { .overlay:not(#title-screen) { padding-top: calc(10px + env(safe-area-inset-top)); padding-left: calc(150px + env(safe-area-inset-left)); } }
+
+/* Standard Gamepad API HUD indicator */
+.gamepad-pill {
+  position: absolute;
+  top: 78px;
+  right: 16px;
+  z-index: 30;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(92, 240, 255, 0.55);
+  background: rgba(6, 14, 28, 0.82);
+  color: #9af6ff;
+  font: 600 12px Orbitron, Rajdhani, sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  box-shadow: 0 0 14px rgba(92, 240, 255, 0.22);
+}
+.gamepad-pill::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #5cf0ff;
+  box-shadow: 0 0 8px #5cf0ff;
+}
+.gamepad-pill.hidden {
+  display: none;
+}

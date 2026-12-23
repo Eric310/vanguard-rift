@@ -14,6 +14,7 @@ import { SHIP_COLORS, SHIP_CLASSES, HULL_PATTERNS, TRAIL_COLORS, colorById, sani
 import { createNav } from "./nav.js";
 import { createVoice } from "./voice.js";
 import { createTouch, detectTouchDevice } from "./touch.js";
+import { createGamepad } from "./gamepad.js";
 import { missionGuide } from "./guide.js";
 import { EMBLEMS, drawEmblem, emblemUrl, sanitizeLogo, sanitizeShipName } from "./emblems.js";
 
@@ -29,6 +30,21 @@ const touch = createTouch();
 const savedTouch = localStorage.getItem("vr-touch");
 touch.setEnabled(savedTouch == null ? detectTouchDevice() : savedTouch === "1");
 document.body.classList.toggle("touch-on", touch.enabled);
+let gpFrame = { active: false, connected: false, steerX: 0, steerY: 0, lookX: 0, lookY: 0, throttle: 0, reverse: 0, throttleUp: false, throttleDown: false, dash: false, fire: false, stop: false, scan: false, missile: false, nova: false };
+const gamepad = createGamepad({
+  onAction(action) {
+    const inFlight = mode === "solo" || mode === "coop";
+    if (action === "camCockpit" && inFlight) { cameraMode = "cockpit"; syncCamLabel(); audio.ui(); }
+    else if (action === "camChase" && inFlight) { cameraMode = "chase"; syncCamLabel(); audio.ui(); }
+    else if (action === "camBird" && inFlight) { cameraMode = "bird"; syncCamLabel(); audio.ui(); }
+    else if (action === "camInterior" && inFlight) { cameraMode = "interior"; syncCamLabel(); audio.ui(); }
+    else if (action === "cycleTarget" && inFlight && renderer.cycleMFDTarget) { renderer.cycleMFDTarget(); audio.ui(); }
+    else if (action === "toggleGravity" && inFlight && !modalOpen()) { toggleGravity(); audio.ui(); }
+    else if (action === "toggleNav" && inFlight) { nav.toggle(); audio.ui(); }
+    else if (action === "toggleMenu" && inFlight) { returnToTitle(); audio.ui(); }
+    else if (action === "resetLook" && cameraMode === "cockpit") { applyCockpitLookDeg(0, 0); }
+  },
+});
 
 const titleScreen = document.getElementById("title-screen");
 const lobbyScreen = document.getElementById("lobby-screen");
@@ -640,32 +656,35 @@ function currentInput() {
   const turn = (keys.has("KeyE") && !nearParkedShip() ? 1 : 0) - (keys.has("KeyQ") ? 1 : 0);
   const wd = wheelThrottleDelta;
   wheelThrottleDelta = 0;
+  const gp = gpFrame;
+  const gpSteer = Math.abs(gp.steerX) > 0 || Math.abs(gp.steerY) > 0;
+  const gpAim = !eva && cameraMode !== "cockpit" && (Math.abs(gp.lookX) > 0 || Math.abs(gp.lookY) > 0);
   return {
     up: keys.has("KeyW") || keys.has("ArrowUp"),
     down: keys.has("KeyS") || keys.has("ArrowDown"),
     pitchUp: keys.has("ArrowUp"),
     pitchDown: keys.has("ArrowDown"),
-    throttleUp: keys.has("KeyW") || keys.has("Equal") || keys.has("NumpadAdd"),
-    throttleDown: keys.has("KeyS") || keys.has("Minus") || keys.has("NumpadSubtract"),
-    stop: keys.has("KeyX"),
+    throttleUp: keys.has("KeyW") || keys.has("Equal") || keys.has("NumpadAdd") || gp.throttleUp,
+    throttleDown: keys.has("KeyS") || keys.has("Minus") || keys.has("NumpadSubtract") || gp.throttleDown,
+    stop: keys.has("KeyX") || gp.stop,
     strafeLeft: keys.has("KeyQ"),
     strafeRight: !eva && keys.has("KeyE"),
     wheelDelta: wd,
     left: keys.has("KeyA") || keys.has("ArrowLeft"),
     right: keys.has("KeyD") || keys.has("ArrowRight"),
-    fire: !eva && keys.has("Space") && !autoFire,
-    dash: keys.has("ShiftLeft") || keys.has("ShiftRight") || pad.dash || performance.now() < cockpitBoostPulseUntil,
-    nova: !eva && keys.has("KeyB"),
+    fire: !eva && ((keys.has("Space") && !autoFire) || gp.fire),
+    dash: keys.has("ShiftLeft") || keys.has("ShiftRight") || pad.dash || gp.dash || performance.now() < cockpitBoostPulseUntil,
+    nova: !eva && (keys.has("KeyB") || gp.nova),
     antiGrav: !gravityOn,
-    scan: keys.has("KeyR") || scanHeld,
-    missile: !eva && (keys.has("KeyQ") || pad.missile),
-    jump: eva && keys.has("Space"),
-    board: eva && keys.has("KeyE") && nearParkedShip(),
-    look: eva ? Math.max(-1, Math.min(1, turn + evaLook)) : 0,
-    aimX,
-    aimY,
-    steerX: stick ? pad.steerX : eva ? 0 : steer.steerX,
-    steerY: stick ? pad.steerY : eva ? 0 : steer.steerY,
+    scan: keys.has("KeyR") || scanHeld || (!eva && gp.scan),
+    missile: !eva && (keys.has("KeyQ") || pad.missile || gp.missile),
+    jump: eva && (keys.has("Space") || gp.fire),
+    board: eva && ((keys.has("KeyE") || gp.scan) && nearParkedShip()),
+    look: eva ? Math.max(-1, Math.min(1, turn + evaLook + gp.lookX)) : 0,
+    aimX: gpAim ? gp.lookX : aimX,
+    aimY: gpAim ? -gp.lookY : aimY,
+    steerX: gpSteer ? gp.steerX : stick ? pad.steerX : eva ? 0 : steer.steerX,
+    steerY: gpSteer ? gp.steerY : stick ? pad.steerY : eva ? 0 : steer.steerY,
   };
 }
 
@@ -1681,6 +1700,10 @@ if (typeof window !== "undefined") {
 }
 
 function drawFrame(dt) {
+  gpFrame = gamepad.poll();
+  if ((mode === "solo" || mode === "coop") && cameraMode === "cockpit" && !modalOpen() && (gpFrame.lookX || gpFrame.lookY)) {
+    applyCockpitLookDeg(cockpitLookYawDeg - gpFrame.lookX * dt * 110, cockpitLookPitchDeg - gpFrame.lookY * dt * 75);
+  }
 
   if (mode === "title" || mode === "lobby" || mode === "beauty" || mode === "missions" || mode === "launcher") {
     renderer.drawHangar(attractTime, color, mode === "missions" || mode === "launcher" ? "title" : mode, shipClass, fit, currentLook());
