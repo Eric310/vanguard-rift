@@ -103,6 +103,9 @@ let aimY = 0;
 let pointerOnCanvas = false;
 const savedMouseSteer = localStorage.getItem("vr-mouse-steer");
 let mouseSteer = savedMouseSteer != null ? savedMouseSteer === "1" : !isTouchFirst;
+// Touch-capable laptops report maxTouchPoints > 0, which switched mouse steering OFF by default.
+// Once a real mouse moves (and the pilot has not explicitly saved M-STEER: OFF), turn mouse steering on.
+let mouseSteerAutoOk = savedMouseSteer == null;
 let smoothSteerX = 0;
 let smoothSteerY = 0;
 let cockpitDraggingLook = false;
@@ -592,7 +595,7 @@ function mouseSteerAxes() {
   const now = performance.now();
   const dt = Math.min(0.05, Math.max(0, (now - lastSteerAt) / 1000));
   lastSteerAt = now;
-  const blend = 1 - Math.exp(-dt * 32);
+  const blend = 1 - Math.exp(-dt * 12);
   const state = flightState();
   const flying = state && (mode === "solo" || mode === "coop") && state.phase !== "eva" && !cockpitDraggingLook && !modalOpen() && pointerOnCanvas;
   if (!mouseSteer || !flying) {
@@ -600,10 +603,18 @@ function mouseSteerAxes() {
     smoothSteerY += (0 - smoothSteerY) * Math.max(blend, 0.35);
     return { steerX: 0, steerY: 0 };
   }
-  const dead = 0.02;
-  const norm = (v) => (Math.abs(v) < dead ? 0 : Math.sign(v) * ((Math.abs(v) - dead) / (1 - dead)));
-  const wantX = Math.max(-1, Math.min(1, norm(aimX)));
-  const wantY = Math.max(-1, Math.min(1, norm(aimY)));
+  // Calm, progressive mouse curve: radial deadzone near centre, soft ramp outward, capped peak gain.
+  const dead = 0.06;
+  const MOUSE_MAX_STEER = 0.72;
+  const mag = Math.hypot(aimX, aimY);
+  let wantX = 0;
+  let wantY = 0;
+  if (mag > dead) {
+    const scaled = Math.min(1, (mag - dead) / (1 - dead));
+    const curved = (0.25 * scaled + 0.75 * scaled * scaled) * MOUSE_MAX_STEER;
+    wantX = Math.max(-1, Math.min(1, (aimX / mag) * curved));
+    wantY = Math.max(-1, Math.min(1, (aimY / mag) * curved));
+  }
   smoothSteerX += (wantX - smoothSteerX) * blend;
   smoothSteerY += (wantY - smoothSteerY) * blend;
   return { steerX: smoothSteerX, steerY: smoothSteerY };
@@ -726,6 +737,7 @@ function updateRadioToast(text) {
 }
 
 function toggleMouseSteer() {
+  mouseSteerAutoOk = false;
   mouseSteer = !mouseSteer;
   localStorage.setItem("vr-mouse-steer", mouseSteer ? "1" : "0");
   if (!mouseSteer) {
@@ -1692,6 +1704,10 @@ function applyCockpitLookDeg(yawDeg, pitchDeg) {
 }
 
 window.addEventListener("pointermove", (e) => {
+  if (mouseSteerAutoOk && !mouseSteer && e.pointerType === "mouse") {
+    mouseSteer = true;
+    syncMouseSteerLabel();
+  }
   trackPointer(e);
   if (cameraMode === "cockpit" && cockpitDraggingLook) {
     const dx = e.clientX - cockpitLookLastX;
