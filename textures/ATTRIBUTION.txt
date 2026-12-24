@@ -1,0 +1,31 @@
+Planetary textures bundled with Vanguard Rift
+
+Earth surface
+  NASA Blue Marble: Next Generation, topography and bathymetry.
+  Source: NASA Earth Observatory / Visible Earth. Public domain.
+  Credit: NASA Earth Observatory.
+
+Earth clouds, night lights, and specular mask
+  Solar System Scope (https://www.solarsystemscope.com/textures/), CC BY 4.0.
+  Based on NASA imagery. Credit: Solar System Scope.
+
+Moon color and elevation
+  NASA Scientific Visualization Studio, CGI Moon Kit.
+  Color: LRO LROC WAC Hapke-normalized mosaic.
+  Elevation: LRO LOLA. Public domain.
+  Credit: NASA's Scientific Visualization Studio.
+
+Mars, Jupiter, Saturn, and Saturn rings
+  Solar System Scope, CC BY 4.0.
+  Tuned from Viking, Juno/Voyager, and Cassini imagery.
+  Credit: Solar System Scope.
+
+Phobos
+  USGS Astrogeology, Phobos Viking Global Mosaic.
+  Credit: USGS / NASA Viking.
+
+Europa
+  USGS Astrogeology, Europa Voyager–Galileo SSI Global Mosaic.
+  Credit: USGS / NASA Galileo and Voyager.
+
+Additional Solar System maps and the Poly Haven CC0 library are documented in CREDITS.md.

@@ -1,0 +1,559 @@
+{
+  "version": 1,
+  "encoder": "Khronos KTX-Software toktx v4.4.2",
+  "formats": {
+    "albedo": "KTX2 Basis Universal ETC1S (sRGB + mipmaps, ~4 bpp GPU BC1/ETC2/ASTC)",
+    "normal": "KTX2 Basis Universal UASTC + Zstd (linear + mipmaps, ~8 bpp GPU BC7/ASTC)"
+  },
+  "mobileMaxTier": 1,
+  "desktopMaxTier": 2,
+  "bodies": {
+    "earth": {
+      "name": "Earth",
+      "kind": "terrestrial",
+      "source": "NASA Earth Observatory Blue Marble: Next Generation",
+      "licence": "Public Domain (NASA)",
+      "tiers": {
+        "0": {
+          "albedo": "earth/tier0.ktx2",
+          "size": [
+            512,
+            256
+          ],
+          "bytes": 24242,
+          "vramBytes": 87379
+        },
+        "1": {
+          "albedo": "earth/tier1.ktx2",
+          "size": [
+            2048,
+            1024
+          ],
+          "bytes": 215259,
+          "vramBytes": 2097099,
+          "normal": "earth/tier1_normal.ktx2",
+          "normalSize": [
+            1024,
+            512
+          ],
+          "normalBytes": 312383
+        },
+        "2": {
+          "albedo": "earth/tier2.ktx2",
+          "size": [
+            4096,
+            2048
+          ],
+          "bytes": 751857,
+          "vramBytes": 8388399,
+          "desktopOnly": true,
+          "normal": "earth/tier2_normal.ktx2",
+          "normalSize": [
+            2048,
+            1024
+          ],
+          "normalBytes": 1138651
+        }
+      }
+    },
+    "moon": {
+      "name": "Moon",
+      "kind": "rocky",
+      "source": "NASA SVS CGI Moon Kit (LRO LROC WAC + LOLA) + Apollo 11 (as11-37-5458) & Apollo 17 (jsc2004e20304) ground photography",
+      "licence": "Public Domain (NASA)",
+      "tiers": {
+        "0": {
+          "albedo": "moon/tier0.ktx2",
+          "size": [
+            512,
+            256
+          ],
+          "bytes": 30174,
+          "vramBytes": 87379
+        },
+        "1": {
+          "albedo": "moon/tier1.ktx2",
+          "size": [
+            2048,
+            1024
+          ],
+          "bytes": 406073,
+          "vramBytes": 2097099,
+          "normal": "moon/tier1_normal.ktx2",
+          "normalSize": [
+            1024,
+            512
+          ],
+          "normalBytes": 620524
+        },
+        "2": {
+          "albedo": "moon/tier2.ktx2",
+          "size": [
+            4096,
+            2048
+          ],
+          "bytes": 1619123,
+          "vramBytes": 8388399,
+          "desktopOnly": true,
+          "normal": "moon/tier2_normal.ktx2",
+          "normalSize": [
+            2048,
+            1024
+          ],
+          "normalBytes": 2354327
+        }
+      },
+      "detail": {
+        "type": "real_ground_photography",
+        "credit": "NASA Apollo 11 (as11-37-5458) & Apollo 17 Taurus-Littrow (jsc2004e20304)",
+        "mobile": {
+          "albedo": "moon/detail_mobile.ktx2",
+          "size": [
+            1024,
+            1024
+          ],
+          "bytes": 191776,
+          "vramBytes": 699033
+        },
+        "desktop": {
+          "albedo": "moon/detail_desktop.ktx2",
+          "size": [
+            2048,
+            2048
+          ],
+          "bytes": 732402,
+          "vramBytes": 4194199,
+          "normal": "moon/detail_normal.ktx2",
+          "normalSize": [
+            1024,
+            1024
+          ],
+          "normalBytes": 1209159
+        }
+      }
+    },
+    "mars": {
+      "name": "Mars",
+      "kind": "rocky",
+      "source": "NASA Viking / MGS + MRO HiRISE (PIA22040) + Perseverance Mastcam-Z (PIA24264) & Curiosity (PIA16074) ground photography",
+      "licence": "Public Domain (NASA/JPL-Caltech/MSSS/ASU/Univ. of Arizona) / CC BY 4.0 orbital base",
+      "tiers": {
+        "0": {
+          "albedo": "mars/tier0.ktx2",
+          "size": [
+            512,
+            256
+          ],
+          "bytes": 30533,
+          "vramBytes": 87379
+        },
+        "1": {
+          "albedo": "mars/tier1.ktx2",
+          "size": [
+            2048,
+            1024
+          ],
+          "bytes": 383810,
+          "vramBytes": 2097099,
+          "normal": "mars/tier1_normal.ktx2",
+          "normalSize": [
+            1024,
+            512
+          ],
+          "normalBytes": 538180
+        },
+        "2": {
+          "albedo": "mars/tier2.ktx2",
+          "size": [
+            4096,
+            2048
+          ],
+          "bytes": 1477205,
+          "vramBytes": 8388399,
+          "desktopOnly": true,
+          "normal": "mars/tier2_normal.ktx2",
+          "normalSize": [
+            2048,
+            1024
+          ],
+          "normalBytes": 2095393
+        }
+      },
+      "detail": {
+        "type": "real_ground_photography",
+        "credit": "NASA/JPL-Caltech/MSSS/ASU Perseverance Mastcam-Z (PIA24264) & MRO HiRISE (PIA22040)",
+        "mobile": {
+          "albedo": "mars/detail_mobile.ktx2",
+          "size": [
+            1024,
+            1024
+          ],
+          "bytes": 210049,
+          "vramBytes": 699033
+        },
+        "desktop": {
+          "albedo": "mars/detail_desktop.ktx2",
+          "size": [
+            2048,
+            2048
+          ],
+          "bytes": 831090,
+          "vramBytes": 4194199,
+          "normal": "mars/detail_normal.ktx2",
+          "normalSize": [
+            1024,
+            1024
+          ],
+          "normalBytes": 1256394
+        }
+      }
+    },
+    "mercury": {
+      "name": "Mercury",
+      "kind": "rocky",
+      "source": "NASA/JHUAPL/Carnegie MESSENGER MDIS global mosaic & Hemingway Color (PIA18808)",
+      "licence": "Public Domain (NASA/JHUAPL/CIW) / CC BY 4.0 orbital base",
+      "tiers": {
+        "0": {
+          "albedo": "mercury/tier0.ktx2",
+          "size": [
+            512,
+            256
+          ],
+          "bytes": 28221,
+          "vramBytes": 87379
+        },
+        "1": {
+          "albedo": "mercury/tier1.ktx2",
+          "size": [
+            2048,
+            1024
+          ],
+          "bytes": 379681,
+          "vramBytes": 2097099,
+          "normal": "mercury/tier1_normal.ktx2",
+          "normalSize": [
+            1024,
+            512
+          ],
+          "normalBytes": 631748
+        },
+        "2": {
+          "albedo": "mercury/tier2.ktx2",
+          "size": [
+            4096,
+            2048
+          ],
+          "bytes": 1506875,
+          "vramBytes": 8388399,
+          "desktopOnly": true,
+          "normal": "mercury/tier2_normal.ktx2",
+          "normalSize": [
+            2048,
+            1024
+          ],
+          "normalBytes": 2498233
+        }
+      }
+    },
+    "jupiter": {
+      "name": "Jupiter",
+      "kind": "gas_giant",
+      "source": "NASA Cassini + Juno JunoCam Great Red Spot close-up (PIA21772, cloud tops only)",
+      "licence": "Public Domain (NASA/JPL-Caltech/SwRI/MSSS) / CC BY 4.0 orbital base",
+      "tiers": {
+        "0": {
+          "albedo": "jupiter/tier0.ktx2",
+          "size": [
+            512,
+            256
+          ],
+          "bytes": 27482,
+          "vramBytes": 87379
+        },
+        "1": {
+          "albedo": "jupiter/tier1.ktx2",
+          "size": [
+            2048,
+            1024
+          ],
+          "bytes": 348357,
+          "vramBytes": 1398066
+        },
+        "2": {
+          "albedo": "jupiter/tier2.ktx2",
+          "size": [
+            4096,
+            2048
+          ],
+          "bytes": 1265226,
+          "vramBytes": 5592266,
+          "desktopOnly": true
+        }
+      },
+      "detail": {
+        "type": "real_cloudtop_photography",
+        "credit": "NASA/JPL-Caltech/SwRI/MSSS JunoCam Great Red Spot (PIA21772)",
+        "mobile": {
+          "albedo": "jupiter/detail_mobile.ktx2",
+          "size": [
+            1024,
+            1024
+          ],
+          "bytes": 214937,
+          "vramBytes": 699033
+        },
+        "desktop": {
+          "albedo": "jupiter/detail_desktop.ktx2",
+          "size": [
+            2048,
+            2048
+          ],
+          "bytes": 798636,
+          "vramBytes": 2796133
+        }
+      }
+    },
+    "europa": {
+      "name": "Europa",
+      "kind": "icy_moon",
+      "source": "NASA/JPL/USGS Voyager & Galileo SSI Global Mosaic",
+      "licence": "Public Domain (NASA/JPL/USGS)",
+      "tiers": {
+        "0": {
+          "albedo": "europa/tier0.ktx2",
+          "size": [
+            512,
+            256
+          ],
+          "bytes": 27001,
+          "vramBytes": 87379
+        },
+        "1": {
+          "albedo": "europa/tier1.ktx2",
+          "size": [
+            2048,
+            1024
+          ],
+          "bytes": 338768,
+          "vramBytes": 2097099,
+          "normal": "europa/tier1_normal.ktx2",
+          "normalSize": [
+            1024,
+            512
+          ],
+          "normalBytes": 558720
+        },
+        "2": {
+          "albedo": "europa/tier2.ktx2",
+          "size": [
+            4096,
+            2048
+          ],
+          "bytes": 1279764,
+          "vramBytes": 8388399,
+          "desktopOnly": true,
+          "normal": "europa/tier2_normal.ktx2",
+          "normalSize": [
+            2048,
+            1024
+          ],
+          "normalBytes": 2176855
+        }
+      }
+    },
+    "saturn": {
+      "name": "Saturn",
+      "kind": "gas_giant",
+      "source": "NASA/JPL/SSI Cassini global mosaic (cloud tops only)",
+      "licence": "CC BY 4.0 (Solar System Scope, based on NASA Cassini)",
+      "tiers": {
+        "0": {
+          "albedo": "saturn/tier0.ktx2",
+          "size": [
+            512,
+            256
+          ],
+          "bytes": 16287,
+          "vramBytes": 87379
+        },
+        "1": {
+          "albedo": "saturn/tier1.ktx2",
+          "size": [
+            2048,
+            1024
+          ],
+          "bytes": 173183,
+          "vramBytes": 1398066
+        },
+        "2": {
+          "albedo": "saturn/tier2.ktx2",
+          "size": [
+            4096,
+            2048
+          ],
+          "bytes": 530579,
+          "vramBytes": 5592266,
+          "desktopOnly": true
+        }
+      }
+    },
+    "titan": {
+      "name": "Titan",
+      "kind": "icy_moon",
+      "source": "NASA/JPL/USGS Cassini ISS (PIA19658) + ESA/NASA Huygens lander surface photography (PIA07232, PIA07234)",
+      "licence": "Public Domain (NASA/JPL/ESA/Univ. of Arizona)",
+      "tiers": {
+        "0": {
+          "albedo": "titan/tier0.ktx2",
+          "size": [
+            512,
+            256
+          ],
+          "bytes": 28138,
+          "vramBytes": 87379
+        },
+        "1": {
+          "albedo": "titan/tier1.ktx2",
+          "size": [
+            2048,
+            1024
+          ],
+          "bytes": 337662,
+          "vramBytes": 2097099,
+          "normal": "titan/tier1_normal.ktx2",
+          "normalSize": [
+            1024,
+            512
+          ],
+          "normalBytes": 550365
+        },
+        "2": {
+          "albedo": "titan/tier2.ktx2",
+          "size": [
+            4096,
+            2048
+          ],
+          "bytes": 1270247,
+          "vramBytes": 8388399,
+          "desktopOnly": true,
+          "normal": "titan/tier2_normal.ktx2",
+          "normalSize": [
+            2048,
+            1024
+          ],
+          "normalBytes": 2109539
+        }
+      },
+      "detail": {
+        "type": "real_ground_photography",
+        "credit": "ESA/NASA/JPL/Univ. of Arizona Huygens Lander Surface (PIA07232)",
+        "mobile": {
+          "albedo": "titan/detail_mobile.ktx2",
+          "size": [
+            1024,
+            1024
+          ],
+          "bytes": 97282,
+          "vramBytes": 699033
+        },
+        "desktop": {
+          "albedo": "titan/detail_desktop.ktx2",
+          "size": [
+            2048,
+            2048
+          ],
+          "bytes": 264520,
+          "vramBytes": 4194199,
+          "normal": "titan/detail_normal.ktx2",
+          "normalSize": [
+            1024,
+            1024
+          ],
+          "normalBytes": 707982
+        }
+      }
+    },
+    "pluto": {
+      "name": "Pluto",
+      "kind": "dwarf_planet",
+      "source": "NASA/JHUAPL/SwRI New Horizons LORRI + MVIC enhanced color (PIA19952)",
+      "licence": "Public Domain (NASA/JHUAPL/SwRI)",
+      "tiers": {
+        "0": {
+          "albedo": "pluto/tier0.ktx2",
+          "size": [
+            512,
+            256
+          ],
+          "bytes": 25041,
+          "vramBytes": 87379
+        },
+        "1": {
+          "albedo": "pluto/tier1.ktx2",
+          "size": [
+            2048,
+            1024
+          ],
+          "bytes": 272137,
+          "vramBytes": 2097099,
+          "normal": "pluto/tier1_normal.ktx2",
+          "normalSize": [
+            1024,
+            512
+          ],
+          "normalBytes": 462445
+        },
+        "2": {
+          "albedo": "pluto/tier2.ktx2",
+          "size": [
+            4096,
+            2048
+          ],
+          "bytes": 981585,
+          "vramBytes": 8388399,
+          "desktopOnly": true,
+          "normal": "pluto/tier2_normal.ktx2",
+          "normalSize": [
+            2048,
+            1024
+          ],
+          "normalBytes": 1762817
+        }
+      },
+      "detail": {
+        "type": "real_closeup_photography",
+        "credit": "NASA/JHUAPL/SwRI New Horizons (PIA19952)",
+        "mobile": {
+          "albedo": "pluto/detail_mobile.ktx2",
+          "size": [
+            1024,
+            1024
+          ],
+          "bytes": 199226,
+          "vramBytes": 699033
+        },
+        "desktop": {
+          "albedo": "pluto/detail_desktop.ktx2",
+          "size": [
+            2048,
+            2048
+          ],
+          "bytes": 763730,
+          "vramBytes": 4194199,
+          "normal": "pluto/detail_normal.ktx2",
+          "normalSize": [
+            1024,
+            1024
+          ],
+          "normalBytes": 1161797
+        }
+      }
+    }
+  },
+  "summary": {
+    "bodyCount": 9,
+    "tier0TotalBytes": 237119,
+    "allTiersTotalBytes": 40223670
+  }
+}

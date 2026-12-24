@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<!-- Vanguard Rift publish refresh -->
+<html lang="en" style="background:#020612">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>Vanguard Rift v15.15</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpolygon points='16,2 29,28 16,22 3,28' fill='%235cf0ff'/%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=B612+Mono:wght@400;700&family=Orbitron:wght@500;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./css/style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./js/vendor/three.module.js",
+          "three/addons/": "./js/vendor/addons/"
+        }
+      }
+    </script>
+  </head>
+  <body id="app" class="on-home" style="background:#020612;margin:0">
+    <div id="stage">
+      <button id="btn-home" class="home-btn" type="button">⌂ HOME</button>
+      <canvas id="game" width="1280" height="720" style="background:#020612"></canvas>
+      <div id="webgl-notice" class="webgl-notice hidden" role="alert">
+        <strong>3D view unavailable</strong>
+        <p>This browser could not start WebGL, so the space scene cannot draw. Menus still work. Turn on hardware acceleration, or open the game in Chrome or Edge.</p>
+      </div>
+      <div id="labels"></div>
+
+      <div id="hud" class="hud hidden">
+        <div class="hud-top">
+          <div>
+            <div class="hud-brand">VANGUARD RIFT</div>
+            <div id="hud-score">SCORE 0000000</div>
+          </div>
+          <div id="hud-center-panel" class="hud-center">
+            <div id="hud-stage">STAGE 1</div>
+            <div class="progress"><i id="hud-progress"></i></div>
+            <div id="hud-route">EARTH / MOON → MARS / PHOBOS → JUPITER / EUROPA</div>
+            <div id="hud-multi">MULTIPLIER x1.0 · LIVES 3</div>
+            <div id="hud-power-alert" class="power-alert hidden">LOW POWER — EASE OFF BOOST OR DOCK HAVEN TO RECHARGE</div>
+            <div id="hud-efficiency">EFFICIENCY 100 · UPKEEP 0.22</div>
+            <div id="hud-clock">GST 00:00 · SHIP 00:00</div>
+            <div id="hud-knowledge">UNIVERSE KNOWLEDGE 0</div>
+            <div id="hud-hint">Mouse / Arrows / A·D steer 360° · W/S or Wheel speed · X stop · G grav/anti-grav · Shift boost · R scan · ⌂ HOME</div>
+          </div>
+          <div id="hud-wing"></div>
+        </div>
+        <div id="hud-boss" class="bossbar hidden">
+          <span id="hud-boss-name">DREADNOUGHT</span>
+          <div class="boss-track"><i id="hud-boss-bar"></i></div>
+        </div>
+        <div id="hud-banner"></div>
+        <div id="hud-radio" role="status" aria-live="polite"></div>
+        <div id="hud-radio-drawer" class="hud-radio-drawer" aria-label="Radio and mission briefing">
+          <div class="drawer-head">
+            <span>RADIO / BRIEFING</span>
+            <button type="button" class="drawer-close" data-close-drawer="radio" aria-label="Close radio panel">×</button>
+          </div>
+          <div id="hud-radio-drawer-body" class="hud-radio-drawer-body">No incoming transmissions.</div>
+        </div>
+        <div id="hud-edge-tabs-left" class="hud-edge-tabs left" aria-label="Left HUD drawers">
+          <button id="tab-hud" class="hud-edge-tab" type="button" data-drawer="hud" aria-expanded="false" aria-controls="hud-center-panel">HUD</button>
+          <button id="tab-actions" class="hud-edge-tab" type="button" data-drawer="actions" aria-expanded="false" aria-controls="hud-cluster-left">ACTIONS</button>
+        </div>
+        <div id="hud-edge-tabs-right" class="hud-edge-tabs right" aria-label="Right HUD drawers">
+          <button id="tab-system" class="hud-edge-tab" type="button" data-drawer="system" aria-expanded="false" aria-controls="hud-cluster-right">SYSTEM</button>
+          <button id="tab-radio" class="hud-edge-tab" type="button" data-drawer="radio" aria-expanded="false" aria-controls="hud-radio-drawer">RADIO<i id="tab-radio-dot" class="tab-dot hidden"></i></button>
+        </div>
+        <div id="hud-warp" class="hidden">
+          <div id="hud-warp-dest">HYPER-WARP</div>
+          <div id="hud-warp-speed">0 km/s</div>
+        </div>
+        <div class="hud-bottom">
+          <div>HULL <span class="bar"><i id="hud-hull"></i></span> SHIELD <span class="bar shield"><i id="hud-shield"></i></span> POWER <span class="bar power"><i id="hud-power"></i></span> SPEED <span class="bar"><i id="hud-throttle"></i></span> <span id="hud-speed">42% · 13 u/s</span></div>
+          <div>NOVA <span class="bar nova"><i id="hud-nova"></i></span> <span id="hud-wpn">WPN 1</span></div>
+        </div>
+        <button id="btn-menu" class="menu-toggle" type="button">MAIN MENU</button>
+        <button id="btn-quality-hud" class="quality-hud" type="button">QUALITY: HIGH</button>
+        <canvas id="radar" class="radar hidden" width="148" height="148" aria-label="Corner radar"></canvas>
+        <div id="waypoint-marker" class="waypoint-marker hidden"><i></i><span>WAYPOINT</span></div>
+        <div id="waypoint-readout" class="waypoint-readout hidden"></div>
+        <div id="mission-guide" class="mission-guide hidden">
+          <div id="mission-arrow" class="mission-arrow" aria-hidden="true"></div>
+          <div class="mission-guide-copy">
+            <div id="mission-objective-text">MISSION</div>
+            <div id="mission-range"></div>
+          </div>
+          <button id="btn-warp-mission" class="warp-mission hidden" type="button">WARP TO MISSION</button>
+        </div>
+        <div id="mission-pip" class="mission-pip hidden"></div>
+        <div id="voice-notice" class="voice-notice hidden" role="status"></div>
+        <div id="eva-range" class="eva-range hidden"></div>
+        <div id="eva-fact" class="eva-fact hidden"></div>
+        <div id="hud-cluster-left" class="hud-cluster left">
+          <button id="btn-skim" class="skim-toggle hidden" type="button">LUNAR SKIM</button>
+          <button id="btn-scan" class="scan-toggle hidden" type="button">SCAN</button>
+          <button id="btn-recon" class="recon-toggle hidden" type="button">RECON DROP</button>
+          <button id="btn-flyover" class="fly-toggle hidden" type="button">FLYOVER</button>
+          <button id="btn-maintain" class="maint-toggle hidden" type="button">MAINTAIN</button>
+          <button id="btn-facts" class="facts-toggle" type="button">FACTS</button>
+          <button id="btn-codex" class="codex-toggle" type="button">CODEX</button>
+          <button id="btn-liftoff" class="lift-toggle hidden" type="button">LIFT OFF</button>
+          <button id="btn-land" class="land-toggle hidden" type="button">LAND &amp; EXIT SHIP</button>
+          <button id="btn-board" class="board-toggle hidden" type="button">BOARD SHIP</button>
+          <button id="btn-dyson" class="dyson-toggle hidden" type="button">ENTER SPHERE</button>
+        </div>
+        <div id="hud-cluster-right" class="hud-cluster right">
+          <button id="btn-nav" class="nav-toggle" type="button">NAV MAP</button>
+          <button id="btn-galaxy-hud" class="galaxy-toggle" type="button">GALAXY MAP</button>
+          <button id="btn-dock" class="dock-toggle hidden" type="button">DOCK</button>
+          <button id="btn-command" class="command-toggle hidden" type="button">COMMAND</button>
+          <button id="btn-music" class="music-toggle" type="button">MUSIC: ON</button>
+          <button id="btn-voice" class="voice-toggle" type="button">VOICE: OFF</button>
+          <button id="btn-touch" class="touch-toggle" type="button">TOUCH: OFF</button>
+          <button id="btn-gravity" class="cam-toggle" type="button">GRAV: ON</button>
+          <button id="btn-mouse-steer" class="mouse-toggle" type="button">MOUSE STEER: ON</button>
+          <button id="btn-cam" class="cam-toggle" type="button">CAM: COCKPIT</button>
+        </div>
+        <div id="fact-card" class="fact-card hidden"></div>
+        <div id="body-labels"></div>
+        <div id="relativity" class="relativity hidden"></div>
+        <div id="cockpit-frame" class="cockpit-frame hidden"></div>
+        <div id="deck-bar" class="deck-bar hidden"></div>
+        <div id="maint-panel" class="maint-panel hidden">
+          <button type="button" data-task="engineering">Engineering check</button>
+          <button type="button" data-task="heatshield">Heat shield / hull</button>
+          <button type="button" data-task="refuel">Refuel</button>
+          <button type="button" data-task="fabricate">Fabricate parts</button>
+          <button type="button" data-task="calibrate">Calibrate sensors</button>
+        </div>
+      </div>
+
+      <section id="title-screen" class="overlay">
+        <div class="brand">
+          <p class="eyebrow">MULTIPLAYER SPACE EXPLORATION</p>
+          <h1>VANGUARD RIFT</h1>
+          <p class="tag">Survey the Solar System, repair orbital hardware, and warp onward when the ship is ready.</p>
+        </div>
+        <div id="title-map" class="solar-map" aria-label="Solar System route">
+          <button type="button" class="sector on" data-stage="1"><b>1</b> Earth / Moon <i class="alien-badge" title="Peaceful survey and repair">SURVEY</i></button>
+          <span class="route-line"></span>
+          <button type="button" class="city" data-city="haven">Haven One</button>
+          <span class="route-line"></span>
+          <button type="button" class="sector" data-stage="2"><b>2</b> Mars / Phobos <i class="alien-badge" title="Peaceful survey and repair">SURVEY</i></button>
+          <span class="route-line"></span>
+          <button type="button" class="city" data-city="arcadia">Arcadia Cylinder</button>
+          <span class="route-line"></span>
+          <button type="button" class="sector" data-stage="3"><b>3</b> Jupiter / Europa <i class="alien-badge" title="Peaceful survey and repair">SURVEY</i></button>
+          <span class="route-line"></span>
+          <button type="button" class="sector" data-stage="4"><b>4</b> Saturn / Rings <i class="alien-badge" title="Peaceful survey and repair">SURVEY</i></button>
+        </div>
+        <div class="menu">
+          <button id="btn-open-missions" class="missions-box" type="button">
+            <b>MISSIONS</b>
+            <span>18 sorties. Open the board and launch any one.</span>
+          </button>
+          <button id="btn-solo" class="primary">Solo Play</button>
+          <button id="btn-friends" class="primary alt">Play with Friends</button>
+          <button id="btn-missions" class="ghost">Custom Sortie</button>
+          <button id="btn-galaxy" class="ghost">Galaxy / Warp Map</button>
+          <button id="btn-command-title" class="ghost" type="button">Fleet Command</button>
+          <div class="row">
+            <button id="btn-mute" class="ghost">Mute</button>
+            <button id="btn-autofire" class="ghost">Auto-fire: Off</button>
+            <button id="btn-quality" class="ghost" type="button">QUALITY: HIGH</button>
+            <button id="btn-difficulty" class="ghost" type="button">DIFFICULTY: EASY</button>
+          </div>
+          <button id="btn-codex-title" class="ghost" type="button">Knowledge Base</button>
+          <div id="title-custom" class="custom-bay"></div>
+          <p class="hint">Mouse or WASD / Arrows steer · V mouse steer · C camera · M nav map · T talk · ⌂ HOME returns here · QUALITY HIGH / MED</p>
+        </div>
+      </section>
+
+      <section id="launcher-screen" class="overlay launcher-overlay hidden">
+        <div class="launcher-card">
+          <header>
+            <div>
+              <p class="eyebrow">DIRECT LAUNCH</p>
+              <h2>MISSIONS</h2>
+            </div>
+            <button id="btn-launcher-back" class="ghost" type="button">Back</button>
+          </header>
+          <p class="hint">Each sortie is a flight to a beacon. Scan the data pod, bank the mission points, and the next coordinates unlock.</p>
+          <div id="launcher-grid" class="mission-grid"></div>
+        </div>
+      </section>
+
+      <div id="discovery" class="discovery hidden" role="status">
+        <p class="eyebrow">UNIVERSE KNOWLEDGE UNLOCKED</p>
+        <h3 id="discovery-title">Tidal locking</h3>
+        <p id="discovery-body"></p>
+        <b id="discovery-points">+500 MISSION POINTS</b>
+      </div>
+
+      <section id="lobby-screen" class="overlay lobby-overlay hidden">
+        <div class="lobby-hero">
+          <p class="eyebrow">3D HANGAR</p>
+          <h1>VANGUARD<br />RIFT</h1>
+          <p class="tag">Create a room, copy the invite, and launch together.</p>
+        </div>
+        <div class="lobby-card">
+          <header>
+            <div>
+              <p class="eyebrow">SQUADRON BAY</p>
+              <h2>MULTIPLAYER LOBBY</h2>
+            </div>
+            <button id="btn-lobby-back" class="ghost">Back</button>
+          </header>
+
+          <div class="lobby-grid">
+            <div class="panel">
+              <label>Callsign <input id="callsign" maxlength="12" value="Pilot" /></label>
+              <div class="colors" id="color-row"></div>
+              <div id="lobby-custom" class="custom-bay"></div>
+              <div class="classes" id="class-row"></div>
+              <div class="row">
+                <button id="btn-create" class="primary">Create Room</button>
+              </div>
+              <div class="join-row">
+                <input id="join-code" maxlength="4" placeholder="CODE" />
+                <button id="btn-join" class="primary alt">Join</button>
+              </div>
+              <p id="lobby-error" class="error"></p>
+            </div>
+
+            <div class="panel">
+              <div class="code-block">
+                <span>ROOM CODE</span>
+                <strong id="room-code">----</strong>
+                <button id="btn-copy" class="ghost" disabled>Copy Invite</button>
+              </div>
+              <p id="invite-url" class="invite"></p>
+              <div id="slots" class="slots"></div>
+              <div id="lobby-map" class="solar-map compact" aria-label="Sector select">
+                <button type="button" class="sector on" data-stage="1"><b>1</b> Earth / Moon <i class="alien-badge">SURVEY</i></button>
+                <button type="button" class="city" data-city="haven">Haven One</button>
+                <button type="button" class="sector" data-stage="2"><b>2</b> Mars / Phobos <i class="alien-badge">SURVEY</i></button>
+                <button type="button" class="city" data-city="arcadia">Arcadia</button>
+                <button type="button" class="sector" data-stage="3"><b>3</b> Jupiter / Europa <i class="alien-badge">SURVEY</i></button>
+                <button type="button" class="sector" data-stage="4"><b>4</b> Saturn / Rings <i class="alien-badge">SURVEY</i></button>
+              </div>
+              <div id="lobby-missions" class="mission-list"></div>
+              <button id="btn-launch" class="primary" disabled>Launch Squadron</button>
+              <p class="hint">2–4 pilots. Shared stage, shared lives, fly close to revive.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="mission-screen" class="overlay mission-overlay hidden">
+        <div class="mission-card">
+          <header>
+            <div>
+              <p class="eyebrow">MISSION BOARD</p>
+              <h2>PLAYER SORTIES</h2>
+            </div>
+            <button id="btn-mission-close" class="ghost" type="button">Close</button>
+          </header>
+          <form id="mission-form" class="mission-form">
+            <label>Title <input id="mission-title" maxlength="32" value="Relay Sweep" /></label>
+            <label>Briefing <input id="mission-brief" maxlength="140" value="Clear the lane and report back to the cylinder." /></label>
+            <label>Destination
+              <select id="mission-dest">
+                <option value="earth">Earth &amp; Moon</option>
+                <option value="mars">Mars &amp; Phobos</option>
+                <option value="jupiter">Jupiter &amp; Europa</option>
+                <option value="mercury">Mercury</option>
+                <option value="venus">Venus</option>
+                <option value="saturn">Saturn &amp; Rings</option>
+                <option value="uranus">Uranus</option>
+                <option value="neptune">Neptune</option>
+                <option value="pluto">Pluto</option>
+                <option value="veyra">Andromeda · Veyra</option>
+                <option value="nyx">Andromeda · Nyx</option>
+                <option value="ravel">Whirlpool · Ravel</option>
+                <option value="eddy">Whirlpool · Eddy</option>
+                <option value="cinder">Sombrero · Cinder</option>
+                <option value="brim">Sombrero · Brim</option>
+                <option value="vesper">Andromeda · Vesper Sphere</option>
+                <option value="nacre">Whirlpool · Nacre Sphere</option>
+                <option value="ember">Sombrero · Ember Sphere</option>
+              </select>
+            </label>
+            <label>Objective
+              <select id="mission-objective">
+                <option value="defend">Defend Relay</option>
+                <option value="squadron">Destroy Raider Squadron</option>
+                <option value="debris">Clear Debris &amp; Intercept</option>
+                <option value="boss">Flagship Boss Strike</option>
+                <option value="alien">Alien Outpost Sweep</option>
+                <option value="recon">Planetary Recon</option>
+                <option value="repair">Orbital Repair Survey</option>
+              </select>
+            </label>
+            <label>Faction
+              <select id="mission-faction">
+                <option value="raider">Raider wing</option>
+                <option value="alien">Alien faction</option>
+              </select>
+            </label>
+            <label>Difficulty
+              <select id="mission-diff">
+                <option value="easy" selected>Easy (3-Min Level 1)</option>
+                <option value="standard">Standard</option>
+                <option value="veteran">Veteran</option>
+                <option value="ace">Ace</option>
+              </select>
+            </label>
+            <button class="primary" type="submit">Post Mission</button>
+          </form>
+          <div id="mission-board" class="mission-list"></div>
+        </div>
+      </section>
+
+      <section id="galaxy-screen" class="overlay galaxy-overlay hidden">
+        <div class="galaxy-card">
+          <header>
+            <div>
+              <p class="eyebrow">WARP SPEED</p>
+              <h2>GALAXY MAP</h2>
+            </div>
+            <button id="btn-galaxy-close" class="ghost" type="button">Close</button>
+          </header>
+          <p class="hint">Solar jumps cost 10 power. A jump to another galaxy costs 32. Dock at a Space City to recharge.</p>
+          <div id="galaxy-list" class="galaxy-list"></div>
+          <div id="galaxy-worlds" class="galaxy-worlds"></div>
+        </div>
+      </section>
+
+      <section id="dock-screen" class="overlay dock-overlay hidden">
+        <div class="dock-card">
+          <p class="eyebrow">SPACE CITY DOCK</p>
+          <h2 id="dock-name">HAVEN ONE</h2>
+          <p id="dock-where" class="tag">Earth–Moon Lagrange</p>
+          <div class="row">
+            <button id="btn-recharge" class="primary" type="button">Recharge Power</button>
+            <button id="btn-repair" class="primary alt" type="button">Repair Hull &amp; Shields</button>
+          </div>
+          <div class="row">
+            <button id="btn-up-weapon" class="ghost" type="button">Upgrade Weapons</button>
+            <button id="btn-up-missile" class="ghost" type="button">Load Missiles</button>
+          </div>
+          <p class="eyebrow">DRYDOCK REFIT BAY</p>
+          <div id="dock-custom" class="custom-bay"></div>
+          <div id="refit-hull" class="refit-row"></div>
+          <div id="refit-pods" class="refit-row"></div>
+          <div id="refit-nacelles" class="refit-row"></div>
+          <div id="refit-utility" class="refit-row"></div>
+          <div id="dock-missions" class="mission-list"></div>
+          <p id="dock-blueprints" class="hint">Blueprints 0 · Intel 0</p>
+          <button id="btn-intel" class="ghost" type="button">Turn In Recon Intel</button>
+          <button id="btn-blueprint" class="ghost" type="button">Install Blueprint</button>
+          <button id="btn-undock" class="primary" type="button">Hyper-Warp Out</button>
+        </div>
+      </section>
+
+      <section id="codex-screen" class="overlay codex-overlay hidden">
+        <div class="codex-card">
+          <header>
+            <div>
+              <p class="eyebrow">SCIENCE &amp; ASTROMETRICS</p>
+              <h2>KNOWLEDGE BASE</h2>
+            </div>
+            <button id="btn-codex-close" class="ghost" type="button">Close</button>
+          </header>
+          <div class="codex-tools">
+            <button id="btn-save-knowledge" type="button">Save to File</button>
+            <button id="btn-load-knowledge" type="button">Load from File</button>
+            <input id="knowledge-file" class="knowledge-file" type="file" accept=".json,application/json">
+            <p id="codex-status" class="hint"></p>
+          </div>
+          <div id="codex-list" class="codex-list"></div>
+        </div>
+      </section>
+
+      <section id="nav-screen" class="overlay nav-overlay hidden">
+        <div class="nav-card">
+          <header>
+            <div>
+              <p class="eyebrow">ASTROMETRICS</p>
+              <h2>NAVIGATION MAP</h2>
+            </div>
+            <button id="btn-nav-close" class="ghost" type="button">Close</button>
+          </header>
+          <div id="nav-galaxies" class="nav-galaxies"></div>
+          <p id="nav-status" class="hint">EARTH · CLEAR LANE</p>
+          <canvas id="nav-map" width="860" height="420" aria-label="Sector navigation map"></canvas>
+          <p id="nav-course" class="nav-course">No course plotted. Click a world, moon, city, or sphere to add a stop.</p>
+          <div class="row">
+            <button id="btn-nav-clear" class="ghost" type="button">Clear Route</button>
+            <button id="btn-nav-go" class="primary hidden" type="button">WARP TO NEXT STOP</button>
+            <button id="btn-nav-land" class="primary hidden" type="button">LAND &amp; EXPLORE</button>
+            <button id="btn-nav-close-2" class="primary" type="button">Return to Flight</button>
+          </div>
+          <p class="hint">M opens this map. Click stops to plot a glowing route. The next waypoint stays on screen until you arrive.</p>
+        </div>
+      </section>
+
+      <div id="touch-controls" class="touch-controls hidden">
+        <div id="touch-stick" class="touch-stick" aria-label="Steering stick"><i id="touch-knob"></i></div>
+        <div id="touch-throttle" class="touch-throttle" aria-label="Throttle controls">
+          <div class="touch-thr-btns">
+            <button id="touch-thr-down" type="button" aria-label="Decrease throttle">−</button>
+            <button id="touch-thr-stop" type="button" aria-label="Stop ship">STOP</button>
+            <button id="touch-thr-up" type="button" aria-label="Increase throttle">+</button>
+          </div>
+          <div class="touch-thr-slider-row">
+            <input id="touch-thr-slider" type="range" min="0" max="100" step="1" value="30" aria-label="Throttle percentage" />
+            <span id="touch-thr-val">30%</span>
+          </div>
+        </div>
+        <div class="touch-actions">
+          <button id="touch-fire" type="button">FIRE</button>
+          <button id="touch-boost" type="button">BOOST</button>
+          <button id="touch-missile" type="button">MISSILE</button>
+          <button id="touch-cockpit" type="button" class="active" aria-pressed="true">COCKPIT</button>
+        </div>
+      </div>
+
+      <section id="debrief-screen" class="overlay debrief-overlay hidden">
+        <div class="codex-card">
+          <p class="eyebrow">FLIGHT DEBRIEF</p>
+          <h2 id="debrief-title">UPKEEP EXHAUSTED</h2>
+          <p id="debrief-text" class="tag"></p>
+          <button id="btn-restart" class="primary" type="button">Restart Survey</button>
+        </div>
+      </section>
+    </div>
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>
