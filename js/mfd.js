@@ -8,6 +8,7 @@
 
 import * as THREE from "three";
 import { ORBIT_LAYOUTS } from "./orbit-layouts.js";
+import { missionGuide } from "./guide.js";
 
 const W = 640;
 const H = 400;
@@ -838,6 +839,202 @@ export function createCockpitMFDs() {
   // -------------------------------------------------------------------------
   // MFD 4: Target Wireframe, Systems & Mission (12 fps)
   // -------------------------------------------------------------------------
+  // MFD 4 (v3): NEXT TARGET steering display - readable on mobile with all floating HUD hidden.
+  function resolveNextTarget(state, me) {
+    if (!state || !me) return null;
+    let guide = null;
+    try { guide = missionGuide(state, me.id); } catch { guide = null; }
+    let pos = null;
+    let name = "";
+    if (guide) {
+      name = guide.objective || "";
+      if (guide.target) pos = guide.target;
+      else if (guide.bodyId) {
+        const bodies = ORBIT_LAYOUTS[state.sector || "earth"] || [];
+        const b = bodies.find((x) => x.id === guide.bodyId);
+        if (b) pos = { x: b.pos[0], y: b.pos[1], z: b.pos[2] };
+      }
+    }
+    if (!pos && state.beacon) pos = state.beacon;
+    if (!pos) {
+      const list = lastTargetList.filter((t) => t.kind === "hostile");
+      const t = list[0] || lastTargetList[0];
+      if (t) { pos = t; if (!name) name = t.name; }
+    }
+    if (!name) name = state.objectiveText || state.missionTitle || "NEXT WAYPOINT";
+    name = String(name).toUpperCase();
+    name = name.replace(/^OBJECTIVE:\s*/, "").replace(/\s+—\s+/, " · ");
+    if (!pos) return { name, pos: null };
+    return { name, pos };
+  }
+
+  function drawNextTarget(ctx, state, me, time) {
+    const tgt = resolveNextTarget(state, me);
+    ctx.fillStyle = "#020a12";
+    ctx.fillRect(0, 0, W, H);
+
+    // Header band
+    ctx.fillStyle = "rgba(63, 224, 255, 0.16)";
+    ctx.fillRect(20, 44, W - 40, 38);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#7ef0ff";
+    ctx.font = `800 24px ${FONT}`;
+    ctx.fillText("NEXT TARGET", W / 2, 71);
+
+    // Target name with generous left/right safe margin so portrait never clips
+    const rawName = tgt ? tgt.name : "NO TARGET";
+    ctx.fillStyle = "#ffe08a";
+    ctx.font = `800 18px ${FONT}`;
+    const maxNameW = W - 156;
+    let line1 = rawName, line2 = "";
+    if (ctx.measureText(rawName).width > maxNameW) {
+      const words = rawName.split(" ");
+      line1 = "";
+      for (const w of words) {
+        const cand = line1 ? line1 + " " + w : w;
+        if (ctx.measureText(cand).width <= maxNameW) line1 = cand;
+        else line2 = line2 ? line2 + " " + w : w;
+      }
+      if (!line1) { line1 = rawName; line2 = ""; }
+      while (line2.length > 4 && ctx.measureText(line2 + "…").width > maxNameW) line2 = line2.slice(0, -1);
+      if (line2 && line2 !== rawName && (line1 + " " + line2).length < rawName.length) line2 += "…";
+    }
+    ctx.textAlign = "center";
+    const nameCx = W / 2 - 14;
+    if (line2) {
+      ctx.fillText(line1, nameCx, 102);
+      ctx.fillText(line2, nameCx, 122);
+    } else {
+      ctx.fillText(line1, nameCx, 112);
+    }
+
+    // Subtle divider below target name so DISTANCE never crowds the title
+    ctx.strokeStyle = "rgba(126, 240, 255, 0.24)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(28, 134); ctx.lineTo(W - 28, 134); ctx.stroke();
+
+    ctx.save();
+    ctx.translate(0, 128);
+    ctx.scale(1, 0.72);
+
+    // Steering scope on the left
+    const cx = 152, cy = 205, R = 116;
+    ctx.strokeStyle = "rgba(126, 240, 255, 0.55)";
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(cx, cy, R * 0.55, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy);
+    ctx.moveTo(cx, cy - R); ctx.lineTo(cx, cy + R);
+    ctx.stroke();
+    // centre ring = on-course zone
+    ctx.strokeStyle = "rgba(255,255,255,0.75)";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, cy, 19, 0, Math.PI * 2); ctx.stroke();
+
+    let yawErr = 0, pitchErr = 0, dist = 0, heading = 0, aligned = false, behind = false;
+    const have = !!(tgt && tgt.pos && me);
+    if (have) {
+      const p = tgt.pos;
+      const dx = (p.x || 0) - me.x;
+      const dy = (p.y || 0) - (me.y || 0);
+      const dz = (p.z != null ? p.z : (state.z || 0)) - (me.z || 0);
+      dist = Math.hypot(dx, dy, dz);
+      const yaw = me.yaw || 0, pitch = me.pitch || 0;
+      const cp = Math.cos(pitch);
+      const fx = Math.sin(yaw) * cp, fy = Math.sin(pitch), fz = Math.cos(yaw) * cp;
+      const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+      const ux = -Math.sin(yaw) * Math.sin(pitch), uy = Math.cos(pitch), uz = -Math.cos(yaw) * Math.sin(pitch);
+      const lf = dx * fx + dy * fy + dz * fz;
+      const lr = -(dx * rx + dz * rz);
+      const lu = dx * ux + dy * uy + dz * uz;
+      yawErr = Math.atan2(lr, lf);
+      pitchErr = Math.atan2(lu, Math.hypot(lf, lr));
+      behind = lf < 0;
+      aligned = !behind && Math.hypot(yawErr, pitchErr) <= (6 * Math.PI) / 180;
+      const gz = me.z != null ? me.z : (state.z || 0);
+      heading = (Math.round((Math.atan2((p.x || 0) - me.x, (p.z != null ? p.z : gz) - gz) * 180) / Math.PI) + 360) % 360;
+    }
+
+    const col = aligned ? "#3dff8a" : "#ffb347";
+    if (have) {
+      const nx = clamp(yawErr / (Math.PI * 0.45), -1, 1);
+      const ny = clamp(pitchErr / (Math.PI * 0.35), -1, 1);
+      const mag = Math.hypot(nx, ny);
+      const sx = mag > 1 ? nx / mag : nx;
+      const sy = mag > 1 ? ny / mag : ny;
+      const mx = cx + sx * (R - 14);
+      const my = cy - sy * (R - 14);
+      ctx.strokeStyle = col;
+      ctx.fillStyle = col;
+      ctx.lineWidth = 4;
+      if (aligned) {
+        ctx.beginPath(); ctx.arc(cx, cy, 13, 0, Math.PI * 2); ctx.fill();
+      } else {
+        const ang = Math.atan2(my - cy, mx - cx);
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(mx, my); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(mx + Math.cos(ang) * 15, my + Math.sin(ang) * 15);
+        ctx.lineTo(mx + Math.cos(ang + 2.5) * 17, my + Math.sin(ang + 2.5) * 17);
+        ctx.lineTo(mx + Math.cos(ang - 2.5) * 17, my + Math.sin(ang - 2.5) * 17);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+
+    // Right column: distance, heading, steer cue (safe right margin so portrait never clips)
+    const tx = 294;
+    const boxW = W - tx - 28;
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#9fd8ea";
+    ctx.font = `700 18px ${FONT}`;
+    ctx.fillText("DISTANCE", tx, 78);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `800 38px ${FONT}`;
+    ctx.fillText(have ? `${Math.round(dist * 42)} km` : "---", tx, 120);
+    ctx.fillStyle = "#9fd8ea";
+    ctx.font = `700 18px ${FONT}`;
+    ctx.fillText("HEADING", tx, 166);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `800 38px ${FONT}`;
+    ctx.fillText(have ? `HDG ${String(heading).padStart(3, "0")}` : "---", tx, 208);
+
+    let cue = "NO TARGET LOCK";
+    if (have) {
+      if (aligned) cue = "ON COURSE";
+      else if (behind) cue = yawErr >= 0 ? "TURN RIGHT ↻" : "TURN LEFT ↺";
+      else {
+        const parts = [];
+        if (Math.abs(yawErr) > (6 * Math.PI) / 180) parts.push(yawErr > 0 ? "STEER RIGHT ▶" : "◀ STEER LEFT");
+        if (Math.abs(pitchErr) > (6 * Math.PI) / 180) parts.push(pitchErr > 0 ? "STEER UP ▲" : "STEER DOWN ▼");
+        cue = parts.join("  ") || "ON COURSE";
+      }
+    }
+    ctx.fillStyle = aligned ? "rgba(61,255,138,0.18)" : "rgba(255,179,71,0.16)";
+    ctx.fillRect(tx - 6, 240, boxW, 92);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(tx - 6, 240, boxW, 92);
+    ctx.fillStyle = col;
+    ctx.font = `800 22px ${FONT}`;
+    const lines = cue.split("  ");
+    lines.forEach((ln, i) => ctx.fillText(ln, tx + 4, lines.length === 1 ? 294 : 276 + i * 32));
+    ctx.restore();
+
+    // Footer: low-power warning takes priority when power < 25%, else yaw/pitch offset
+    ctx.textAlign = "center";
+    if (me && me.power != null && me.power < 25) {
+      const pulse = 0.65 + 0.35 * Math.sin(time * 6);
+      ctx.fillStyle = `rgba(255, 179, 71, ${pulse.toFixed(2)})`;
+      ctx.font = `800 17px ${FONT}`;
+      ctx.fillText("LOW POWER — EASE BOOST OR DOCK HAVEN", W / 2, H - 10);
+    } else {
+      ctx.fillStyle = "#9fd8ea";
+      ctx.font = `700 16px ${FONT}`;
+      ctx.fillText(have ? `OFF BY  YAW ${Math.round((yawErr * 180) / Math.PI)}°   PITCH ${Math.round((pitchErr * 180) / Math.PI)}°` : "", W / 2, H - 10);
+    }
+  }
+
   function drawRight(ctx, state, me, time) {
     const tgt = lastTargetList[targetIndex] || lastTargetList[0];
     const hp = me && me.hp != null ? clamp(me.hp, 0, 100) : 100;
@@ -1016,7 +1213,7 @@ export function createCockpitMFDs() {
     const drawers = {
       MFD_Left: drawLeft,
       MFD_CenterLeft: drawCenterLeft,
-      MFD_CenterRight: drawCenterRight,
+      MFD_CenterRight: drawNextTarget,
       MFD_Right: drawRight,
     };
     for (const key of Object.keys(screens)) {

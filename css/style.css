@@ -1248,3 +1248,1019 @@ body:has(#title-screen:not(.hidden)) #touch-controls { display: none; }
 .gamepad-pill.hidden {
   display: none;
 }
+
+
+/* ==========================================================================
+   v15.16 Mobile / iPhone Ergonomics & Collapsible Side-Drawer HUD
+   ========================================================================== */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+
+/* Hide desktop keyboard hint on touch-first devices */
+body.touch-device #hud-hint {
+  display: none !important;
+}
+@media (pointer: coarse) {
+  #hud-hint { display: none !important; }
+}
+
+/* Smooth radio toast auto-collapse after 5s */
+#hud-radio {
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+#hud-radio.radio-faded {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transform: translate(-50%, -8px);
+  /* v2: snap hidden instead of relying on the opacity transition, which can stall
+     for seconds when the renderer is busy; visibility flips immediately */
+  transition: none !important;
+  visibility: hidden !important;
+}
+
+/* Edge tabs: hidden on wide desktop unless compact/mobile HUD, or toggleable */
+.hud-edge-tabs {
+  display: none;
+  position: absolute;
+  top: calc(54px + var(--safe-top));
+  z-index: 16;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+.hud-edge-tabs.left {
+  left: calc(6px + var(--safe-left));
+  align-items: flex-start;
+}
+.hud-edge-tabs.right {
+  right: calc(6px + var(--safe-right));
+  align-items: flex-end;
+}
+.hud-edge-tab {
+  pointer-events: auto;
+  min-width: 56px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(92, 240, 255, 0.42);
+  background: rgba(5, 13, 28, 0.78);
+  color: #dff8ff;
+  font: 700 11px Orbitron, sans-serif;
+  letter-spacing: 0.06em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  position: relative;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.42);
+}
+.hud-edge-tab.active {
+  border-color: #ffe08a;
+  color: #ffe08a;
+  background: rgba(14, 28, 52, 0.92);
+}
+.hud-edge-tab .tab-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #5cf0ff;
+  box-shadow: 0 0 8px #5cf0ff;
+  display: inline-block;
+}
+.hud-edge-tab .tab-dot.hidden { display: none; }
+
+/* Radio slide-out drawer */
+.hud-radio-drawer {
+  display: none;
+  position: absolute;
+  top: calc(54px + var(--safe-top));
+  right: calc(96px + var(--safe-right));
+  width: min(290px, calc(100vw - 196px - var(--safe-left) - var(--safe-right)));
+  max-height: 46vh;
+  overflow-y: auto;
+  z-index: 18;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(92, 240, 255, 0.45);
+  background: rgba(4, 12, 26, 0.92);
+  color: #e6f9ff;
+  pointer-events: auto;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.hud-radio-drawer.drawer-open { display: block; }
+.hud-radio-drawer .drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 700 11px Orbitron, sans-serif;
+  color: #7eeeff;
+  letter-spacing: 0.08em;
+  margin-bottom: 6px;
+}
+.hud-radio-drawer .drawer-close {
+  min-width: 44px;
+  min-height: 44px;
+  margin: -10px -10px -6px 0;
+  border: 0;
+  background: transparent;
+  color: #b8eaff;
+  font-size: 20px;
+  line-height: 1;
+}
+.hud-radio-drawer-body {
+  font: 500 13px/1.4 Rajdhani, sans-serif;
+  color: #e8f8ff;
+}
+
+/* Compact / mobile HUD mode: collapse center stack + left/right clusters off to sides by default */
+body.mobile-hud .hud-edge-tabs {
+  display: flex;
+}
+body.mobile-hud .home-btn {
+  top: calc(6px + var(--safe-top));
+  left: calc(8px + var(--safe-left));
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 10px;
+  font-size: 11px;
+}
+body.mobile-hud .hud-top {
+  padding-top: calc(6px + var(--safe-top));
+  padding-left: calc(96px + var(--safe-left));
+  padding-right: calc(92px + var(--safe-right));
+  justify-content: space-between;
+  align-items: flex-start;
+  pointer-events: none;
+}
+body.mobile-hud .hud-brand { font-size: 11px; letter-spacing: 0.1em; }
+body.mobile-hud #hud-score { font-size: 11px; }
+body.mobile-hud #hud-wing { display: none; }
+
+/* Compact Menu trigger in top-right, clear of safe area, >= 44x44 */
+body.mobile-hud #btn-menu.menu-toggle {
+  top: calc(6px + var(--safe-top));
+  left: auto;
+  right: calc(8px + var(--safe-right));
+  min-height: 44px;
+  min-width: 72px;
+  padding: 6px 10px;
+  font-size: 10px;
+  z-index: 16;
+}
+body.mobile-hud #btn-quality-hud.quality-hud {
+  display: none;
+}
+
+/* Collapse 8-line .hud-center into left slide-out drawer */
+body.mobile-hud #hud-center-panel.hud-center {
+  position: fixed;
+  top: calc(54px + var(--safe-top));
+  left: calc(96px + var(--safe-left));
+  width: min(280px, calc(100vw - 196px - var(--safe-left) - var(--safe-right)));
+  max-height: 50vh;
+  overflow-y: auto;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(92, 240, 255, 0.42);
+  background: rgba(4, 12, 26, 0.92);
+  text-align: left;
+  z-index: 18;
+  pointer-events: auto;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+  display: none;
+}
+body.mobile-hud #hud-center-panel.hud-center.drawer-open {
+  display: block;
+}
+
+/* Collapse left & right button clusters off to sides behind edge tabs */
+body.mobile-hud #hud-cluster-left.hud-cluster,
+body.mobile-hud #hud-cluster-right.hud-cluster {
+  position: fixed;
+  top: calc(54px + var(--safe-top));
+  bottom: auto !important;
+  max-height: calc(100vh - 220px - var(--safe-top) - var(--safe-bottom));
+  overflow-y: auto;
+  z-index: 18;
+  padding: 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(92, 240, 255, 0.42);
+  background: rgba(4, 12, 26, 0.92);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+  display: none !important;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  width: min(186px, calc(100vw - 196px - var(--safe-left) - var(--safe-right)));
+  max-width: none;
+  pointer-events: auto;
+}
+body.mobile-hud #hud-cluster-left.hud-cluster {
+  left: calc(96px + var(--safe-left));
+  right: auto;
+}
+body.mobile-hud #hud-cluster-right.hud-cluster {
+  right: calc(96px + var(--safe-right));
+  left: auto;
+}
+body.mobile-hud #hud-cluster-left.hud-cluster.drawer-open,
+body.mobile-hud #hud-cluster-right.hud-cluster.drawer-open {
+  display: grid !important;
+}
+body.mobile-hud .hud-cluster button {
+  min-height: 44px !important;
+  font-size: 11px !important;
+  padding: 8px 10px !important;
+  width: 100%;
+  text-align: center;
+}
+
+/* Keep radio toast sleek and high (below top bar, never blocking center crosshair) */
+body.mobile-hud #hud-radio {
+  top: calc(54px + var(--safe-top));
+  bottom: auto;
+  max-width: calc(100vw - 156px - var(--safe-left) - var(--safe-right));
+  font-size: 12px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(4, 12, 26, 0.72);
+  border: 1px solid rgba(92, 240, 255, 0.25);
+}
+body.mobile-hud #hud-banner {
+  top: calc(102px + var(--safe-top));
+  font-size: 13px;
+}
+
+/* Slim bottom flight gauges clear of bottom safe area */
+body.mobile-hud .hud-bottom {
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 4px calc(10px + var(--safe-right)) calc(4px + var(--safe-bottom)) calc(10px + var(--safe-left));
+  font-size: 10px;
+  gap: 6px;
+  background: linear-gradient(to top, rgba(2, 6, 18, 0.78), rgba(2, 6, 18, 0));
+}
+body.mobile-hud .hud-bottom .bar {
+  width: 28px;
+  height: 6px;
+}
+
+/* Hide edge tabs & drawers when modal overlays are open */
+body:has(.overlay:not(#title-screen):not(.hidden)) .hud-edge-tabs,
+body:has(.overlay:not(#title-screen):not(.hidden)) .hud-radio-drawer,
+body:has(#title-screen:not(.hidden)) .hud-edge-tabs,
+body:has(#title-screen:not(.hidden)) .hud-radio-drawer {
+  display: none !important;
+}
+
+/* Touch Controls: >= 44x44px targets, safe-area aware, throttle bar */
+.touch-throttle {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(36px + var(--safe-bottom));
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(92, 240, 255, 0.36);
+  background: rgba(5, 13, 28, 0.74);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  z-index: 10;
+}
+.touch-thr-btns {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.touch-thr-btns button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(92, 240, 255, 0.45);
+  background: rgba(9, 22, 44, 0.85);
+  color: #e4f9ff;
+  font: 700 12px Orbitron, sans-serif;
+  touch-action: none;
+}
+.touch-thr-btns button#touch-thr-stop {
+  min-width: 56px;
+  border-color: rgba(255, 150, 120, 0.6);
+  color: #ffd3c4;
+}
+.touch-thr-btns button.held {
+  border-color: #ffe08a;
+  color: #ffe08a;
+}
+.touch-thr-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 36px;
+}
+#touch-thr-slider {
+  width: 112px;
+  height: 36px;
+  accent-color: #5cf0ff;
+  cursor: pointer;
+  touch-action: none;
+}
+#touch-thr-val {
+  min-width: 36px;
+  text-align: right;
+  font: 700 11px "B612 Mono", monospace;
+  color: #8ef2ff;
+}
+
+/* Portrait phone layout (390x844): stick bottom-left, actions bottom-right, throttle cleanly above stick/actions or centered */
+@media (max-width: 600px) and (orientation: portrait) {
+  .touch-stick {
+    left: calc(10px + var(--safe-left)) !important;
+    bottom: calc(40px + var(--safe-bottom)) !important;
+    width: 116px !important;
+    height: 116px !important;
+  }
+  .touch-actions {
+    right: calc(10px + var(--safe-right)) !important;
+    bottom: calc(40px + var(--safe-bottom)) !important;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px !important;
+  }
+  .touch-actions button {
+    width: 78px !important;
+    min-width: 44px !important;
+    height: 46px !important;
+    min-height: 44px !important;
+    font-size: 11px !important;
+    padding: 0 4px;
+  }
+  .touch-throttle {
+    left: 50%;
+    bottom: calc(166px + var(--safe-bottom));
+    flex-direction: row;
+    gap: 8px;
+    padding: 5px 8px;
+    max-width: calc(100vw - 20px - var(--safe-left) - var(--safe-right));
+  }
+  #touch-thr-slider { width: 92px; }
+}
+
+/* Landscape phone layout (844x390): stick left, throttle center-bottom, actions right, ALL >= 44px */
+@media (max-height: 540px) {
+  .touch-stick {
+    left: calc(12px + var(--safe-left)) !important;
+    bottom: calc(34px + var(--safe-bottom)) !important;
+    width: 112px !important;
+    height: 112px !important;
+  }
+  .touch-actions {
+    right: calc(12px + var(--safe-right)) !important;
+    bottom: calc(34px + var(--safe-bottom)) !important;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px !important;
+  }
+  .touch-actions button {
+    width: 82px !important;
+    min-width: 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    font-size: 11px !important;
+  }
+  .touch-throttle {
+    bottom: calc(34px + var(--safe-bottom));
+    flex-direction: row;
+    gap: 8px;
+    padding: 4px 8px;
+  }
+  #touch-thr-slider { width: 100px; }
+  body.mobile-hud .hud-edge-tabs {
+    top: calc(50px + var(--safe-top));
+    gap: 6px;
+  }
+}
+
+/* Keep center viewport & touch controls 100% clear on mobile: show mission objective card only when HUD drawer is open */
+body.mobile-hud #mission-guide {
+  display: none !important;
+}
+body.mobile-hud:has(#hud-center-panel.drawer-open) #mission-guide:not(.hidden) {
+  display: flex !important;
+  position: fixed;
+  left: calc(96px + var(--safe-left));
+  right: auto;
+  top: auto;
+  bottom: calc(176px + var(--safe-bottom));
+  max-width: min(280px, calc(100vw - 196px - var(--safe-left) - var(--safe-right)));
+  font-size: 11px;
+  padding: 8px 10px;
+  z-index: 18;
+}
+body.mobile-hud #hud-cluster-right.hud-cluster {
+  max-height: calc(100vh - 150px - var(--safe-top) - var(--safe-bottom));
+}
+
+
+/* ===== Mobile HUD v2 polish ===== */
+/* Portrait: drop the radar below the resting SYSTEM / RADIO tab stack so the tabs never cover it */
+@media (max-width: 600px) and (orientation: portrait) {
+  body.mobile-hud #radar.radar {
+    top: calc(216px + var(--safe-top));
+  }
+  /* Open drawers stop above the throttle / STOP row */
+  body.mobile-hud #hud-cluster-left.hud-cluster,
+  body.mobile-hud #hud-cluster-right.hud-cluster,
+  body.mobile-hud #hud-center-panel.hud-center,
+  body.mobile-hud .hud-radio-drawer {
+    max-height: calc(100vh - 300px - var(--safe-top) - var(--safe-bottom));
+  }
+  /* Mission objective card (shown with HUD drawer) sits above the STOP row */
+  body.mobile-hud:has(#hud-center-panel.drawer-open) #mission-guide:not(.hidden) {
+    bottom: calc(236px + var(--safe-bottom));
+  }
+}
+/* Landscape: open SYSTEM / ACTIONS drawers stop above the FIRE / BOOST row */
+@media (max-height: 540px) {
+  body.mobile-hud #hud-cluster-left.hud-cluster,
+  body.mobile-hud #hud-cluster-right.hud-cluster {
+    max-height: calc(100vh - 204px - var(--safe-top) - var(--safe-bottom));
+  }
+}
+
+/* Landscape: keep the resting RADIO tab clear of the radar circle (shift radar left of the right tab column) */
+@media (max-height: 540px) {
+  body.mobile-hud #radar.radar {
+    right: calc(190px + var(--safe-right));
+  }
+}
+
+/* ===== Mobile HUD v3 polish: >= 44x44 touch targets + drawer cosmetics ===== */
+@media (max-width: 950px), (max-height: 540px), (pointer: coarse) {
+  /* Title / custom ship: ship-name field and emblem buttons */
+  .ship-name-row input.ship-name {
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+  .logo-grid {
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+    gap: 6px;
+  }
+  .logo-grid .logo-btn {
+    width: auto;
+    height: auto;
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+  }
+  /* Throttle percentage slider: 44px tall touch target */
+  .touch-thr-slider-row {
+    min-height: 44px;
+  }
+  #touch-thr-slider {
+    min-height: 44px;
+    height: 44px;
+  }
+  /* Planet body labels are interactive buttons (tap to target): give them a
+     transparent 44x44 hit area while keeping the text where it was drawn.
+     Original 12px text (~15px tall) sat with translate(-50%, -120%); the
+     enlarged box is re-centred so the text stays aligned over its body. */
+  .body-label {
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    transform: translate(-50%, -74%);
+    background: transparent;
+  }
+}
+
+/* Portrait: opaque HUD drawer so nothing behind it can ghost through */
+body.mobile-hud #hud-center-panel.hud-center.drawer-open {
+  background: rgb(4, 12, 26);
+}
+body.mobile-hud:has(#hud-center-panel.drawer-open) #hud-banner {
+  visibility: hidden;
+}
+
+/* Landscape: hide the radar while a right-side drawer (SYSTEM / RADIO) is open so it never shows under the drawer */
+@media (max-height: 540px) {
+  body.mobile-hud:has(#hud-cluster-right.drawer-open) #radar.radar,
+  body.mobile-hud:has(#hud-radio-drawer.drawer-open) #radar.radar {
+    visibility: hidden;
+  }
+}
+
+/* ===== Combined v4 HUD: translucent glass panels + clear-center auto-hide on DESKTOP & MOBILE ===== */
+.edge-panel, .edge-handle, .edge-captions-btn, .edge-captions-panel { display: none; }
+
+/* Translucent glass styling for all floating HUD cards & boxes across desktop and mobile */
+.mission-guide,
+.fact-card,
+.eva-fact,
+.hud-radio-drawer,
+#hud-radio {
+  background: rgba(6, 16, 30, 0.38) !important;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  border: 1px solid rgba(92, 240, 255, 0.42) !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92), 0 0 8px rgba(0, 0, 0, 0.72);
+}
+
+/* Edge handles (>=44x44px hit area on mobile; subtle translucent edge pill on desktop) */
+body.edge-hud.edge-live .edge-handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: fixed;
+  top: 50%;
+  width: 44px;
+  height: 96px;
+  margin-top: -48px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  z-index: 40;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: pointer;
+}
+body.edge-hud.edge-live .edge-handle.left { left: 0; }
+body.edge-hud.edge-live .edge-handle.right { right: 0; }
+body.edge-hud .edge-handle i {
+  position: absolute;
+  top: 50%;
+  width: 4px;
+  height: 44px;
+  margin-top: -22px;
+  border-radius: 3px;
+  background: rgba(150, 230, 255, 0.48);
+  box-shadow: 0 0 8px rgba(92, 240, 255, 0.35);
+  transition: background 0.2s ease, opacity 0.2s ease;
+}
+body.edge-hud .edge-handle:hover i { background: rgba(150, 245, 255, 0.9); }
+body.edge-hud .edge-handle.left i { left: 3px; }
+body.edge-hud .edge-handle.right i { right: 3px; }
+body.edge-hud .edge-handle .edge-handle-tag {
+  display: none;
+}
+body.edge-hud:not(.mobile-hud) .edge-handle .edge-handle-tag {
+  display: inline-block;
+  font: 700 9px Orbitron, sans-serif;
+  letter-spacing: 0.1em;
+  color: rgba(190, 242, 255, 0.78);
+  background: rgba(6, 16, 30, 0.34);
+  border: 1px solid rgba(92, 240, 255, 0.36);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  padding: 4px 5px;
+  border-radius: 6px;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  opacity: 0.72;
+  transition: opacity 0.2s ease, border-color 0.2s ease;
+}
+body.edge-hud:not(.mobile-hud) .edge-handle:hover .edge-handle-tag {
+  opacity: 1;
+  border-color: rgba(126, 240, 255, 0.85);
+}
+body.edge-hud .edge-handle .edge-unread {
+  position: absolute;
+  top: 50%;
+  right: 9px;
+  width: 8px;
+  height: 8px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: #5cf0ff;
+  box-shadow: 0 0 8px #5cf0ff;
+  animation: edgePulse 1.4s ease-in-out infinite;
+}
+body.edge-hud .edge-handle .edge-unread.hidden,
+body.edge-hud .edge-captions-btn .edge-unread.hidden { display: none; }
+@keyframes edgePulse { 0%, 100% { opacity: 0.35; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.15); } }
+
+/* Top-left corner translucent Captions / Intel button (>=44x44px hit area) */
+body.edge-hud.edge-live .edge-captions-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  position: fixed;
+  top: calc(8px + var(--safe-top));
+  left: calc(8px + var(--safe-left));
+  min-width: 48px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(92, 240, 255, 0.42);
+  background: rgba(6, 16, 30, 0.34);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  color: #d8f6ff;
+  font: 700 10px Orbitron, sans-serif;
+  letter-spacing: 0.1em;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
+  z-index: 42;
+  pointer-events: auto;
+  cursor: pointer;
+  opacity: 0.78;
+  transition: opacity 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+body.edge-hud.edge-live .edge-captions-btn:hover,
+body.edge-hud.edge-captions-open .edge-captions-btn {
+  opacity: 1;
+  border-color: rgba(126, 240, 255, 0.85);
+  background: rgba(8, 22, 40, 0.46);
+}
+body.edge-hud .edge-captions-btn .edge-unread {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ffb347;
+  box-shadow: 0 0 8px #ffb347;
+  animation: edgePulse 1.4s ease-in-out infinite;
+}
+
+/* Translucent corner Captions / Intel drawer (tucked top-left, never center) */
+body.edge-hud .edge-captions-panel {
+  display: block;
+  position: fixed;
+  top: calc(58px + var(--safe-top));
+  left: calc(8px + var(--safe-left));
+  width: min(320px, 84vw);
+  max-height: min(62vh, 380px);
+  z-index: 44;
+  padding: 10px 12px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  border-radius: 12px;
+  border: 1px solid rgba(92, 240, 255, 0.46);
+  background: rgba(6, 16, 30, 0.38);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  color: #e8faff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.94), 0 0 8px rgba(0, 0, 0, 0.72);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  transform: translateY(-10px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform 0.24s ease, opacity 0.24s ease, visibility 0s linear 0.24s;
+}
+body.edge-hud.edge-captions-open .edge-captions-panel {
+  transform: translateY(0);
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: transform 0.24s ease, opacity 0.24s ease, visibility 0s;
+}
+body.edge-hud .edge-cap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 700 10px Orbitron, sans-serif;
+  letter-spacing: 0.1em;
+  color: #7eeeff;
+  margin-bottom: 6px;
+}
+body.edge-hud .edge-cap-close {
+  min-width: 32px;
+  min-height: 32px;
+  border: 1px solid rgba(92, 240, 255, 0.35);
+  border-radius: 6px;
+  background: rgba(6, 16, 30, 0.35);
+  color: #e6f9ff;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+body.edge-hud .edge-cap-sub {
+  font: 700 9px Orbitron, sans-serif;
+  letter-spacing: 0.09em;
+  color: #8ee8ff;
+  margin: 6px 0 2px;
+}
+body.edge-hud .edge-cap-text {
+  font-size: 12px;
+  line-height: 1.38;
+  color: #f0fbff;
+}
+body.edge-hud .edge-cap-power {
+  margin: 4px 0 6px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 179, 71, 0.65);
+  background: rgba(80, 36, 6, 0.42);
+  color: #ffd58a;
+  font: 700 10px Orbitron, sans-serif;
+  letter-spacing: 0.06em;
+}
+body.edge-hud .edge-cap-power.hidden { display: none; }
+body.edge-hud .edge-cap-facts #fact-card,
+body.edge-hud .edge-cap-facts #eva-fact {
+  position: static !important;
+  inset: auto !important;
+  width: 100% !important;
+  max-width: none !important;
+  margin: 6px 0 0 !important;
+  padding: 6px 8px !important;
+  font-size: 11px !important;
+  border-radius: 8px;
+  background: rgba(8, 22, 40, 0.32) !important;
+  border: 1px solid rgba(92, 240, 255, 0.32) !important;
+}
+body.edge-hud .edge-cap-facts #fact-card.hidden,
+body.edge-hud .edge-cap-facts #eva-fact.hidden { display: none !important; }
+
+/* Translucent see-through slide-out panels (game clearly visible behind!) */
+body.edge-hud .edge-panel {
+  display: block;
+  position: fixed;
+  top: calc(6px + var(--safe-top));
+  bottom: calc(6px + var(--safe-bottom));
+  width: min(268px, 74vw);
+  z-index: 45;
+  padding: 8px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overflow-x: hidden;
+  border-radius: 12px;
+  border: 1px solid rgba(92, 240, 255, 0.46);
+  background: rgba(6, 16, 30, 0.36);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  color: #edfaff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.94), 0 0 8px rgba(0, 0, 0, 0.72);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
+  transition: transform 0.26s ease, opacity 0.26s ease, visibility 0s linear 0.26s;
+  transform: translateX(-110%);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+body.edge-hud .edge-panel.left { left: calc(4px + var(--safe-left)); }
+body.edge-hud .edge-panel.right {
+  right: calc(4px + var(--safe-right));
+  transform: translateX(110%);
+}
+body.edge-hud.edge-left-open .edge-panel.left,
+body.edge-hud.edge-right-open .edge-panel.right {
+  transform: translateX(0);
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: transform 0.26s ease, opacity 0.26s ease, visibility 0s;
+}
+body.edge-hud .edge-panel-title,
+body.edge-hud .edge-section-title {
+  font: 700 10px Orbitron, sans-serif;
+  letter-spacing: 0.1em;
+  color: #7eeeff;
+  margin: 5px 2px 3px;
+}
+body.edge-hud .edge-top-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+body.edge-hud .edge-top-row #btn-home,
+body.edge-hud .edge-top-row #btn-menu,
+body.edge-hud .edge-top-row #btn-quality-hud {
+  position: static !important;
+  flex: 1 1 auto;
+  min-height: 44px;
+  min-width: 44px;
+  font-size: 10px;
+  padding: 5px 8px;
+  background: rgba(8, 22, 40, 0.42) !important;
+  border: 1px solid rgba(110, 232, 255, 0.44) !important;
+  color: #eefaff !important;
+}
+body.edge-hud .edge-top-row #btn-home {
+  background: rgba(210, 96, 24, 0.56) !important;
+  border-color: rgba(255, 174, 92, 0.72) !important;
+}
+
+/* Tucked-away chrome while flying on BOTH desktop & mobile: center stays 100% clear! */
+body.edge-hud.edge-live .hud-top,
+body.edge-hud.edge-live .hud-edge-tabs,
+body.edge-hud.edge-live #hud-radio {
+  display: none !important;
+}
+body.edge-hud.edge-live #hud-banner {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+body.edge-hud.edge-live.edge-banner-flash #hud-banner {
+  opacity: 0.92;
+  visibility: visible;
+}
+
+/* Contents inside panels: static, compact, translucent, always expanded */
+body.edge-hud .edge-panel #hud-center-panel.hud-center,
+body.edge-hud .edge-panel #hud-cluster-left.hud-cluster,
+body.edge-hud .edge-panel #hud-cluster-right.hud-cluster,
+body.edge-hud .edge-panel .hud-radio-drawer {
+  position: static !important;
+  display: block !important;
+  width: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 0 4px !important;
+  inset: auto !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 2px !important;
+  overflow: visible !important;
+}
+body.edge-hud .edge-panel #hud-cluster-left.hud-cluster,
+body.edge-hud .edge-panel #hud-cluster-right.hud-cluster {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  gap: 5px !important;
+}
+body.edge-hud .edge-panel .hud-cluster button {
+  min-height: 44px !important;
+  min-width: 44px !important;
+  font-size: 10px !important;
+  padding: 4px 6px !important;
+  letter-spacing: 0.03em;
+  background: rgba(8, 22, 40, 0.40) !important;
+  border: 1px solid rgba(110, 232, 255, 0.42) !important;
+  color: #eefaff !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.92);
+}
+body.edge-hud .edge-panel #hud-center-panel #hud-stage { font-size: 12px; }
+body.edge-hud .edge-panel #hud-center-panel { font-size: 11px; text-align: left; }
+body.edge-hud .edge-panel #hud-center-panel .progress { width: 100%; }
+body.edge-hud .edge-panel #mission-guide {
+  position: static !important;
+  display: flex !important;
+  max-width: none !important;
+  margin-top: 6px;
+  font-size: 11px;
+  background: rgba(12, 24, 42, 0.36) !important;
+}
+body.edge-hud .edge-panel #mission-guide.hidden { display: none !important; }
+body.edge-hud .edge-panel .hud-radio-drawer .drawer-close { display: none; }
+body.edge-hud .edge-panel .hud-radio-drawer-body { font-size: 11.5px; line-height: 1.3; }
+
+/* Compact SYSTEM strip: 3 columns in portrait/desktop */
+body.edge-hud .edge-panel #hud-cluster-right.hud-cluster {
+  grid-template-columns: repeat(3, 1fr) !important;
+  gap: 4px !important;
+}
+body.edge-hud .edge-panel #hud-cluster-right.hud-cluster button {
+  min-height: 44px !important;
+  font-size: 9px !important;
+  padding: 2px 3px !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Radar inside the right panel */
+body.edge-hud .edge-panel #radar.radar {
+  position: static !important;
+  display: block;
+  width: 96px !important;
+  height: 96px !important;
+  margin: 2px auto 4px;
+  background: rgba(6, 16, 30, 0.34);
+  border-radius: 50%;
+}
+body.edge-hud .edge-panel #radar.radar.hidden { display: none !important; }
+
+/* Mobile idle state: bottom flight controls + gauges fade out while staying touchable */
+body.edge-hud.mobile-hud.edge-live #touch-controls,
+body.edge-hud.mobile-hud.edge-live .hud-bottom {
+  transition: opacity 0.35s ease;
+}
+body.edge-hud.mobile-hud.edge-live.edge-awake #touch-controls { opacity: 0.62; }
+body.edge-hud.mobile-hud.edge-live.edge-awake.edge-controls-active #touch-controls { opacity: 1; }
+body.edge-hud.mobile-hud.edge-live:not(.edge-awake) #touch-controls { opacity: 0 !important; }
+body.edge-hud.mobile-hud.edge-live:not(.edge-awake) .hud-bottom {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+body.edge-hud.edge-live:not(.edge-awake) .waypoint-marker,
+body.edge-hud.edge-live:not(.edge-awake) .waypoint-readout {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+body.edge-hud.mobile-hud.edge-live:not(.edge-awake) #body-labels {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Desktop bottom status bar stays subtle, transparent, tucked at very bottom */
+body.edge-hud:not(.mobile-hud).edge-live .hud-bottom {
+  background: rgba(6, 16, 30, 0.28);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+/* Sleeker bottom flight buttons (hit area stays >= 44px) */
+@media (max-width: 600px) and (orientation: portrait) {
+  body.edge-hud .touch-actions button {
+    height: 44px !important;
+    font-size: 10px !important;
+  }
+}
+
+/* Landscape compact right panel: 4 columns + compact radar so RADAR is NEVER clipped at bottom */
+@media (max-height: 540px) {
+  body.edge-hud .edge-panel {
+    width: min(350px, 48vw);
+    padding: 6px;
+  }
+  body.edge-hud .edge-panel-title,
+  body.edge-hud .edge-section-title {
+    margin: 3px 2px 2px;
+    font-size: 9px;
+  }
+  body.edge-hud .edge-panel #hud-cluster-right.hud-cluster {
+    grid-template-columns: repeat(4, 1fr) !important;
+    gap: 3px !important;
+  }
+  body.edge-hud .edge-panel #hud-cluster-right.hud-cluster button {
+    min-height: 44px !important;
+    font-size: 8.5px !important;
+    padding: 2px 2px !important;
+  }
+  body.edge-hud .edge-panel .hud-radio-drawer-body {
+    font-size: 10px;
+    line-height: 1.22;
+  }
+  body.edge-hud .edge-panel #radar.radar {
+    width: 72px !important;
+    height: 72px !important;
+    margin: 2px auto 0;
+  }
+  body.edge-hud .touch-actions button {
+    height: 44px !important;
+    font-size: 10px !important;
+  }
+}
+
+/* Translucent corner toast for Universe Knowledge discovery popups (never blocks center view) */
+body.edge-hud.edge-live .discovery {
+  top: calc(10px + var(--safe-top, 0px)) !important;
+  right: calc(56px + var(--safe-right, 0px)) !important;
+  left: auto !important;
+  bottom: auto !important;
+  transform: none !important;
+  width: min(300px, 76vw) !important;
+  padding: 10px 12px !important;
+  border-radius: 10px;
+  background: rgba(6, 16, 30, 0.42) !important;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  border: 1px solid rgba(255, 177, 90, 0.58) !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.94);
+}
+body.edge-hud.edge-live .discovery h3 { font-size: 13px !important; margin: 0 0 4px !important; }
+body.edge-hud.edge-live .discovery p { font-size: 11.5px !important; line-height: 1.3 !important; }
+body.edge-hud.edge-live .discovery b { font-size: 10.5px !important; margin-top: 5px !important; }
+
+/* ===== v4 live prep: keep open drawers clear of the bottom status bar; lift stage banner above body labels ===== */
+body.edge-hud .edge-panel {
+  bottom: calc(var(--edge-bottom-clear, 48px) + var(--safe-bottom, 0px));
+}
+body.edge-hud.edge-live #hud-banner {
+  top: 118px;
+}
+body.edge-hud.mobile-hud.edge-live #hud-banner {
+  top: calc(62px + var(--safe-top, 0px));
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  body.edge-hud.mobile-hud.edge-live #hud-banner { top: calc(70px + var(--safe-top, 0px)); }
+}

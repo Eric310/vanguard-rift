@@ -18,7 +18,7 @@ const CLASS_IDS = ["lancer", "bulwark", "wayfarer"];
 const POD_IDS = ["pulse", "plasma", "spread", "torpedo", "beam"];
 const NACELLE_IDS = ["standard", "overdrive", "endurance", "shield"];
 const UTILITY_IDS = ["none", "sensor", "repair", "emp"];
-const FLIGHT_SPEED = 32;
+const FLIGHT_SPEED = 24;
 export const DESTINATIONS = {
   mercury: { stage: 1, sector: "mercury", palette: "earth", galaxy: "milkyway", name: "Mercury", label: "MERCURY" },
   venus: { stage: 1, sector: "venus", palette: "mars", galaxy: "milkyway", name: "Venus", label: "VENUS" },
@@ -83,7 +83,7 @@ export function warpCost(fromGalaxy, toGalaxy) {
   return fromGalaxy && toGalaxy && fromGalaxy !== toGalaxy ? 32 : 10;
 }
 const OBJECTIVES = ["defend", "squadron", "debris", "boss", "alien", "recon", "repair"];
-const DIFFICULTIES = ["standard", "veteran", "ace"];
+const DIFFICULTIES = ["easy", "standard", "veteran", "ace"];
 
 export const STAGES = [
   {
@@ -92,7 +92,7 @@ export const STAGES = [
     palette: "earth",
     sector: "earth",
     boss: "LUNAR DREADNOUGHT",
-    briefing: "Fly around to the Moon's far side, scan the dark-side relay, and collect the mission data pod.",
+    briefing: "Fly around to the Moon's far side, scan the far-side relay, and collect the mission data pod.",
     radio: "The far side never faces Earth. Round the Moon and find the relay beacon.",
     dest: "Mars / Phobos",
   },
@@ -217,7 +217,7 @@ function cleanText(value, max) {
 export function sanitizeMission(raw = {}) {
   const dest = DESTINATIONS[raw.dest] ? raw.dest : "earth";
   const objective = OBJECTIVES.includes(raw.objective) ? raw.objective : "squadron";
-  const difficulty = DIFFICULTIES.includes(raw.difficulty) ? raw.difficulty : "standard";
+  const difficulty = DIFFICULTIES.includes(raw.difficulty) ? raw.difficulty : "easy";
   const faction = raw.faction === "alien" || objective === "alien" ? "alien" : "raider";
   return {
     title: cleanText(raw.title, 32) || "Custom Sortie",
@@ -323,6 +323,7 @@ export function createWorld(opts = {}) {
     nextId: 1,
     mode: opts.mode || "solo",
     scenario: opts.scenario || "",
+    difficulty: DIFFICULTIES.includes(opts.difficulty) ? opts.difficulty : (opts.mission && DIFFICULTIES.includes(opts.mission.difficulty) ? opts.mission.difficulty : "easy"),
     mission: opts.mission ? sanitizeMission(opts.mission) : null,
     missionId: opts.missionId || null,
     missionDone: false,
@@ -400,7 +401,7 @@ export function createWorld(opts = {}) {
     sharedLives: opts.mode === "coop" ? 6 : 3,
     score: 0,
     banner: "VANGUARD RIFT",
-    bannerTimer: 1.8,
+    bannerTimer: 3.8,
     shake: 0,
     over: false,
     victory: false,
@@ -438,7 +439,7 @@ export function createWorld(opts = {}) {
     world.waveName = world.mission.title;
     world.objectiveText = world.mission.objectiveText || "INTERCEPT ALIEN SCOUTS & WARDEN RING-CRUISER";
     world.banner = `MISSION  ·  ${world.mission.title}`;
-    world.bannerTimer = 2.8;
+    world.bannerTimer = 4.6;
     world.briefing = world.mission.briefing;
     world.radio = world.mission.briefing;
   }
@@ -468,6 +469,7 @@ export function setInput(world, playerId, input) {
     throttleUp: !!input.throttleUp,
     throttleDown: !!input.throttleDown,
     stop: !!input.stop,
+    throttleSet: typeof input.throttleSet === "number" && Number.isFinite(input.throttleSet) ? clamp(input.throttleSet, 0, 1) : null,
     strafeLeft: !!input.strafeLeft,
     strafeRight: !!input.strafeRight,
     wheelDelta: Number(input.wheelDelta) || 0,
@@ -531,10 +533,16 @@ function spawnBullet(world, b) {
   });
 }
 
+function worldDifficulty(world) {
+  if (world && world.mission && world.mission.difficulty) return world.mission.difficulty;
+  return (world && world.difficulty) || "easy";
+}
+
 function difficultyScale(world) {
-  if (!world.mission) return 1;
-  if (world.mission.difficulty === "ace") return 1.7;
-  if (world.mission.difficulty === "veteran") return 1.35;
+  const d = worldDifficulty(world);
+  if (d === "easy") return 0.58;
+  if (d === "ace") return 1.7;
+  if (d === "veteran") return 1.35;
   return 1;
 }
 
@@ -662,7 +670,7 @@ function beginStage(world, stage, first) {
   world.enemies = [];
   world.hazards = [];
   world.banner = world.waveName;
-  world.bannerTimer = 2.6;
+  world.bannerTimer = 4.2;
   world.dockCity = "";
   pushEvent(world, { kind: "wave", stage });
   seedCorridor(world, 40);
@@ -758,7 +766,7 @@ function completeStep(world, step) {
     world.banner = world.objectiveText;
     world.beacon = null;
   }
-  world.bannerTimer = 3.4;
+  world.bannerTimer = 4.6;
   world.radio = world.discovery ? world.discovery.title : world.radio;
 }
 
@@ -827,7 +835,7 @@ function beginArena(world, destId) {
   world.progress = 0;
   world.waveName = dest.label;
   world.banner = dest.name.toUpperCase();
-  world.bannerTimer = 2.4;
+  world.bannerTimer = 4.2;
   world.enemies = [];
   world.hazards = [];
   world.boss = null;
@@ -864,7 +872,7 @@ function beginMissionWarp(world) {
   world.warpSpeed = warpSpeedLabel(0);
   world.waveName = world.mission.title;
   world.banner = `HYPER-WARP  ·  ${world.mission.title}`;
-  world.bannerTimer = 2.4;
+  world.bannerTimer = 4.2;
 }
 
 function beginMission(world) {
@@ -881,7 +889,7 @@ function beginMission(world) {
   world.progress = 0;
   world.waveName = world.mission.title;
   world.banner = world.mission.title;
-  world.bannerTimer = 2.8;
+  world.bannerTimer = 4.6;
   world.enemies = [];
   world.hazards = [];
   world.boss = null;
@@ -919,7 +927,7 @@ function primeAlien(world) {
   world.phase = "stage";
   world.phaseTimer = 0;
   world.banner = "ALIEN SWARM  ·  PHOBOS";
-  world.bannerTimer = 1.4;
+  world.bannerTimer = 3.8;
   world.hazards = [];
   spawnEnemy(world, "hive", -12, 4, world.z + 46, { faction: "alien" });
   spawnEnemy(world, "warden", 6, 2, world.z + 40, { faction: "alien" });
@@ -948,7 +956,7 @@ function primeDock(world, city) {
   world.enemies = [];
   world.hazards = [];
   world.banner = DOCK_NAMES[world.dockCity];
-  world.bannerTimer = 3;
+  world.bannerTimer = 4.6;
   world.waveName = world.banner;
 }
 
@@ -969,7 +977,7 @@ function beginWarp(world) {
   world.hazards = [];
   world.bullets = [];
   world.banner = `HYPER-WARP  ·  ${next.name}`;
-  world.bannerTimer = 2.4;
+  world.bannerTimer = 4.2;
   world.waveName = `WARP  ·  ${here.dest || next.name}`;
   pushEvent(world, { kind: "wave", stage: world.stage });
 }
@@ -1023,7 +1031,7 @@ function spawnBoss(world) {
   world.phase = "boss";
   world.waveName = info.boss;
   world.banner = `WARNING  ·  ${info.boss}`;
-  world.bannerTimer = 2.8;
+  world.bannerTimer = 4.6;
   pushEvent(world, { kind: "bossWarn" });
 }
 
@@ -1032,7 +1040,7 @@ function primeCombat(world) {
   world.phase = "stage";
   world.phaseTimer = 0;
   world.banner = "STAGE 1  ·  LUNA RELAY DEFENSE";
-  world.bannerTimer = 1.2;
+  world.bannerTimer = 3.8;
   world.hazards = [];
   spawnHazard(world, "gate", 0, 0.4, world.z + 42, { r: 8 });
   for (let i = 0; i < 6; i++) spawnEnemy(world, "fighter", -8 + i * 3.1, 1.5 + (i % 2), world.z + 36 + i * 3, { vz: -4 });
@@ -1050,7 +1058,7 @@ function primeChaos(world) {
   world.phase = "stage";
   world.phaseTimer = 0;
   world.banner = "POWER SURGE";
-  world.bannerTimer = 1.5;
+  world.bannerTimer = 3.8;
   world.hazards = [];
   spawnHazard(world, "gate", 0, 0.2, world.z + 46, { r: 8.4 });
   spawnEnemy(world, "gunship", -5, 2, world.z + 40, { vz: -2 });
@@ -1080,7 +1088,7 @@ function primeMars(world) {
   world.phase = "stage";
   world.phaseTimer = 0;
   world.banner = "STAGE 2  ·  RED FRONTIER";
-  world.bannerTimer = 1.2;
+  world.bannerTimer = 3.8;
   world.hazards = [];
   spawnHazard(world, "gate", 0, 0.4, world.z + 44, { r: 7.6 });
   for (let i = 0; i < 5; i++) spawnEnemy(world, "fighter", -7 + i * 3.2, 1.2, world.z + 34 + i * 3, { vz: -4 });
@@ -1401,7 +1409,7 @@ function damageBoss(world, dmg, ownerId, hx, hy) {
     world.phase = "clear";
     world.phaseTimer = 3.4;
     world.banner = `STAGE ${world.stage} CLEAR`;
-    world.bannerTimer = 3.2;
+    world.bannerTimer = 4.6;
     pushEvent(world, { kind: "clear", stage: world.stage });
   }
 }
@@ -1448,19 +1456,23 @@ function updatePlayers(world, dt) {
 
     const freeOrbit = world.phase === "stage" || world.phase === "briefing";
     if (freeOrbit) {
-      if (p.throttle == null) p.throttle = 0.58;
+      if (p.throttle == null) p.throttle = 0.30;
       if (p.yaw == null) p.yaw = 0;
       if (p.pitch == null) p.pitch = 0;
-      if (p.speed == null) p.speed = 18;
+      if (p.speed == null) p.speed = 6.6;
 
       let brakingInput = false;
       if (p.input.stop) {
         if (p.throttle > 0.02 || (p.speed || 0) > 1.2) brakingInput = true;
         p.throttle = 0;
       } else {
-        if (p.input.throttleUp) p.throttle = clamp(p.throttle + dt * 0.78, -0.25, 1.0);
+        if (typeof p.input.throttleSet === "number" && Number.isFinite(p.input.throttleSet)) {
+          if (p.input.throttleSet < p.throttle - 0.01) brakingInput = true;
+          p.throttle = clamp(p.input.throttleSet, 0.0, 1.0);
+        }
+        if (p.input.throttleUp) p.throttle = clamp(p.throttle + dt * 0.65, -0.25, 1.0);
         if (p.input.throttleDown) {
-          p.throttle = clamp(p.throttle - dt * 0.88, -0.25, 1.0);
+          p.throttle = clamp(p.throttle - dt * 0.75, -0.25, 1.0);
           brakingInput = true;
         }
         if (p.input.wheelDelta) {
@@ -1486,8 +1498,8 @@ function updatePlayers(world, dt) {
       const sectorMult = isInterstellar ? 2.6 : isOuter ? 1.85 : 1.0;
       p.speedZone = isInterstellar ? "INTERSTELLAR" : isOuter ? "OUTER SYS" : "INNER SYS";
       const cruiseBonus = p.fit && p.fit.nacelles === "overdrive" ? 1.18 : 1;
-      const maxCruise = 30 * sectorMult * cruiseBonus;
-      const targetSpeed = p.input.dash ? maxCruise * 1.85 : (p.throttle * maxCruise);
+      const maxCruise = 22 * sectorMult * cruiseBonus;
+      const targetSpeed = p.input.dash ? maxCruise * 2.15 : (p.throttle * maxCruise);
       p.braking = !!(brakingInput || p.throttle < -0.02 || (p.speed > targetSpeed + 1.4 && !p.input.dash));
       p.speed += (targetSpeed - p.speed) * Math.min(1, dt * (p.braking ? 6.2 : 5.0));
 
@@ -1557,7 +1569,7 @@ function updatePlayers(world, dt) {
           world.hazards = [];
           world.bullets = [];
           world.banner = "WORMHOLE TRANSIT  ·  " + portal.targetName;
-          world.bannerTimer = 3.2;
+          world.bannerTimer = 4.6;
           world.waveName = world.banner;
           for (const pl of world.players) {
             pl.x = 0;
@@ -1637,22 +1649,42 @@ function updatePlayers(world, dt) {
       firePlayer(world, p);
       const pods = p.fit && p.fit.pods;
       const base = pods === "plasma" ? 0.18 : pods === "beam" ? 0.16 : p.weapon >= 3 ? 0.1 : 0.12;
-      p.fireCd = p.power <= 0 ? base * 2.4 : base;
-      p.power = Math.max(0, p.power - (pods === "plasma" || pods === "beam" ? 0.75 : 0.55));
+      const diff = worldDifficulty(world);
+      p.fireCd = p.power <= 0 ? base * (diff === "easy" ? 1.5 : 2.4) : base;
+      const shotCost = (pods === "plasma" || pods === "beam" ? 0.65 : 0.45) * (diff === "easy" ? 0.55 : diff === "standard" ? 0.8 : 1.0);
+      p.power = Math.max(0, p.power - shotCost);
     }
   }
 }
 
 function drainPower(world, dt) {
   if (world.phase === "dock" || world.over) return;
+  const diff = worldDifficulty(world);
+  const easy = diff === "easy";
+  const stage1 = (world.stage || 1) <= 1;
   for (const p of world.players) {
     if (!p.alive) continue;
-    let drain = world.phase === "warp" ? (world.warpGalaxy ? 3.4 : 2.1) : 0.42;
-    if (p.boosting && p.power > 0) drain += p.fit && p.fit.nacelles === "overdrive" ? 3.4 : 2.6;
-    if (p.input.fire) drain += 0.35;
-    if (p.fit && p.fit.nacelles === "endurance") drain *= 0.62;
-    if (p.fit && p.fit.nacelles === "overdrive") drain *= 1.15;
-    p.power = Math.max(0, p.power - drain * dt);
+    if (world.phase === "warp") {
+      let drain = world.warpGalaxy ? (easy ? 2.2 : 3.4) : (easy ? 1.3 : 2.1);
+      if (p.fit && p.fit.nacelles === "endurance") drain *= 0.62;
+      p.power = Math.max(0, p.power - drain * dt);
+      continue;
+    }
+    const activeBoost = !!(p.boosting && p.power > 0);
+    const activeFire = !!p.input.fire;
+    if (activeBoost || activeFire) {
+      let drain = easy ? 0.08 : 0.16;
+      if (activeBoost) drain += (p.fit && p.fit.nacelles === "overdrive" ? 2.8 : 2.1) * (easy ? 0.62 : 0.85);
+      if (activeFire) drain += easy ? 0.14 : 0.25;
+      if (p.fit && p.fit.nacelles === "endurance") drain *= 0.62;
+      if (p.fit && p.fit.nacelles === "overdrive") drain *= 1.15;
+      p.power = Math.max(0, p.power - drain * dt);
+    } else {
+      // Gentle passive solar/reactor trickle recharge when cruising off boost & weapons
+      let regen = easy ? (stage1 ? 3.4 : 2.8) : diff === "standard" ? (stage1 ? 1.9 : 1.5) : 0.85;
+      if (p.fit && p.fit.nacelles === "endurance") regen *= 1.25;
+      p.power = Math.min(100, p.power + regen * dt);
+    }
   }
 }
 
@@ -1679,7 +1711,7 @@ export function applyDockService(world, playerId, action) {
       world.score += turned * 180;
       if (turned >= 3) p.blueprints = Math.min(9, (p.blueprints || 0) + 1);
       world.banner = `INTEL TURNED IN  ·  ${turned}`;
-      world.bannerTimer = 2;
+      world.bannerTimer = 4.2;
       if (world.mission && world.mission.objective === "recon" && world.scans >= world.objectiveNeed) finishMission(world);
     }
   }
@@ -1708,7 +1740,7 @@ export function requestWarp(world, destId) {
   const cost = warpCost(world.galaxy || "milkyway", dest.galaxy);
   if (world.players.some((p) => p.alive && p.power < cost)) {
     world.banner = "LOW POWER — DOCK AT SPACE CITY TO RECHARGE";
-    world.bannerTimer = 2.8;
+    world.bannerTimer = 4.6;
     return false;
   }
   for (const p of world.players) p.power = Math.max(0, p.power - cost);
@@ -1726,7 +1758,7 @@ export function requestWarp(world, destId) {
   world.hazards = [];
   world.bullets = [];
   world.banner = `WARP SPEED  ·  ${dest.name}`;
-  world.bannerTimer = 2.2;
+  world.bannerTimer = 4.2;
   world.waveName = world.banner;
   return true;
 }
@@ -1778,7 +1810,7 @@ export function enterDyson(world) {
   world.boss = null;
   world.hazards = [];
   world.banner = "ENTRY APERTURE  ·  INSIDE THE SPHERE";
-  world.bannerTimer = 2.4;
+  world.bannerTimer = 4.2;
   world.waveName = "DYSON INTERIOR";
   world.radio = "Star at the centre. Collector rings are charging the cells. Scan the inner relays, then fly the exit aperture.";
   seedDysonGuard(world);
@@ -1791,7 +1823,7 @@ function exitDyson(world) {
   world.dysonPass = 1;
   world.dysonApproach = 0;
   world.banner = "EXIT APERTURE  ·  SPHERE CLEARED";
-  world.bannerTimer = 2.2;
+  world.bannerTimer = 4.2;
   world.waveName = DESTINATIONS[world.sector] ? DESTINATIONS[world.sector].label : "DYSON SPHERE";
   seedCorridor(world, 24);
 }
@@ -1817,7 +1849,7 @@ function finishCityExit(world) {
   if (resume === "stage") {
     world.phase = world.mission && world.mission.objective === "boss" ? "boss" : "stage";
     world.banner = "EXIT PORTAL  ·  CYLINDER CLEARED";
-    world.bannerTimer = 1.6;
+    world.bannerTimer = 3.8;
     if (!world.boss) seedCorridor(world, 30);
     return;
   }
@@ -1827,7 +1859,7 @@ function finishCityExit(world) {
     else {
       world.phase = "stage";
       world.banner = `MISSION  ·  WARP TO ${dest ? dest.label : "TARGET"}`;
-      world.bannerTimer = 2.4;
+      world.bannerTimer = 4.2;
     }
     return;
   }
@@ -1860,7 +1892,7 @@ function tryScan(world, p) {
   if (world.scans === 3) {
     p.blueprints = Math.min(9, (p.blueprints || 0) + 1);
     world.banner = "BLUEPRINT RECOVERED";
-    world.bannerTimer = 1.8;
+    world.bannerTimer = 3.8;
   }
   pushEvent(world, { kind: "power", x: site.x, y: 1, z: site.z });
 }
@@ -1880,7 +1912,7 @@ function updateDysonSites(world, dt) {
   }
   if (world.bannerTimer <= 0 && world.players.some((p) => p.charging)) {
     world.banner = "COLLECTOR CHARGE";
-    world.bannerTimer = 0.4;
+    world.bannerTimer = 3.8;
   }
 }
 
@@ -1888,7 +1920,7 @@ export function beginRecon(world) {
   if (!world || world.over || world.phase === "dock" || world.phase === "warp" || world.phase === "recon" || world.phase === "cityfly" || world.phase === "dyson") return false;
   if (world.players.some((p) => p.alive && p.power < 6)) {
     world.banner = "LOW POWER — DOCK AT SPACE CITY TO RECHARGE";
-    world.bannerTimer = 2.6;
+    world.bannerTimer = 4.2;
     return false;
   }
   for (const p of world.players) p.power = Math.max(0, p.power - 6);
@@ -1924,7 +1956,7 @@ export function beginRecon(world) {
     });
   }
   world.banner = "RECON DROP  ·  DESCENDING";
-  world.bannerTimer = 2.2;
+  world.bannerTimer = 4.2;
   world.waveName = "PLANETARY RECON";
   world.radio = "Scan spires, relays, domes, and intel beacons. Recover a blueprint, then lift off.";
   return true;
@@ -1944,7 +1976,7 @@ export function landAndExplore(world, destId) {
     const cost = warpCost(world.galaxy || "milkyway", dest.galaxy);
     if (world.players.some((p) => p.alive && p.power < cost)) {
       world.banner = "LOW POWER — DOCK AT SPACE CITY TO RECHARGE";
-      world.bannerTimer = 2.8;
+      world.bannerTimer = 4.6;
       return false;
     }
     for (const p of world.players) p.power = Math.max(0, p.power - cost);
@@ -1970,7 +2002,7 @@ export function landAndExplore(world, destId) {
   world.insideDyson = false;
   enterEva(world);
   world.banner = `LANDED ON ${landing.label}  ·  EVA READY`;
-  world.bannerTimer = 2.6;
+  world.bannerTimer = 4.2;
   world.waveName = `LANDED ON ${landing.label}`;
   world.briefing = `${landing.sky}. Walk the ridge, scan samples with R, and press E near the ship to lift off.`;
   world.radio = world.briefing;
@@ -1982,7 +2014,7 @@ export function beginLand(world) {
   world.landing = true;
   world.landT = 0;
   world.banner = `LANDING  ·  ${world.reconLabel || "SURFACE"}`;
-  world.bannerTimer = 1.6;
+  world.bannerTimer = 3.8;
   world.radio = "Landing gear down. Suit check, then step onto the surface.";
   return true;
 }
@@ -2046,7 +2078,7 @@ function enterEva(world) {
     tz: pos.tz,
   }));
   world.banner = `EVA  ·  ${landing.label}`;
-  world.bannerTimer = 2.2;
+  world.bannerTimer = 4.2;
   world.waveName = `SURFACE  ·  ${landing.label}`;
   world.radio = `${landing.sky}. Walk the site, scan samples, then board the ship.`;
 }
@@ -2056,7 +2088,7 @@ function boardShip(world, p) {
   const dist = Math.hypot(p.x - (world.parkX || 0), p.z - (world.parkZ || world.z));
   if (dist > 6.5) {
     world.banner = "WALK TO THE SHIP TO BOARD";
-    world.bannerTimer = 1.4;
+    world.bannerTimer = 3.8;
     return false;
   }
   p.onFoot = false;
@@ -2066,7 +2098,7 @@ function boardShip(world, p) {
   p.jumpVy = 0;
   if (world.players.some((pl) => pl.alive && pl.onFoot)) {
     world.banner = `${p.name || "PILOT"} BOARDED`;
-    world.bannerTimer = 1.2;
+    world.bannerTimer = 3.8;
     return true;
   }
   world.phase = "recon";
@@ -2074,7 +2106,7 @@ function boardShip(world, p) {
   world.surfaceFact = "";
   world.surfaceFactTimer = 0;
   world.banner = "BOARDED  ·  READY TO LIFT OFF";
-  world.bannerTimer = 1.8;
+  world.bannerTimer = 3.8;
   return true;
 }
 
@@ -2089,7 +2121,7 @@ export function requestBoard(world, playerId) {
   p.jumpVy = 0;
   if (world.players.some((pl) => pl.alive && pl.onFoot)) {
     world.banner = `${p.name || "PILOT"} BOARDED`;
-    world.bannerTimer = 1.2;
+    world.bannerTimer = 3.8;
     return true;
   }
   world.phase = "recon";
@@ -2097,7 +2129,7 @@ export function requestBoard(world, playerId) {
   world.surfaceFact = "";
   world.surfaceFactTimer = 0;
   world.banner = "BOARDED  ·  READY TO LIFT OFF";
-  world.bannerTimer = 1.8;
+  world.bannerTimer = 3.8;
   return true;
 }
 
@@ -2115,7 +2147,7 @@ function collectSample(world, p) {
   }
   if (!site) {
     world.banner = "NO SAMPLE IN RANGE";
-    world.bannerTimer = 1.1;
+    world.bannerTimer = 3.8;
     return;
   }
   site.scanned = true;
@@ -2132,7 +2164,7 @@ function collectSample(world, p) {
   world.surfaceFactTimer = 5.5;
   if ((world.reconWorld || "") === "europa") grantKnowledge(world, "europa-ocean", 250);
   world.banner = site.kind === "blueprint" ? "BLUEPRINT RECOVERED" : "SAMPLE SCANNED";
-  world.bannerTimer = 1.6;
+  world.bannerTimer = 3.8;
   pushEvent(world, { kind: "power", x: site.x, y: 1, z: site.z });
 }
 
@@ -2298,7 +2330,7 @@ export function liftOff(world) {
   world.phase = "stage";
   world.reconAlt = 1;
   world.banner = "LIFTOFF  ·  ORBIT RESTORED";
-  world.bannerTimer = 2;
+  world.bannerTimer = 4.2;
   if (world.mission && world.mission.objective === "recon" && world.scans >= world.objectiveNeed) finishMission(world);
   else seedCorridor(world, 28);
   return true;
@@ -2354,7 +2386,7 @@ export function enterDock(world, city) {
   world.banner = world.dockCity === "command"
     ? "FLEET COMMAND  ·  APPROACHING CITADEL"
     : `ENTRY PORTAL  ·  ${DOCK_NAMES[world.dockCity] || "SPACE CITY"}`;
-  world.bannerTimer = 2.2;
+  world.bannerTimer = 4.2;
   world.waveName = world.banner;
 }
 
@@ -2364,7 +2396,7 @@ export function leaveDock(world) {
   world.cityLeg = "out";
   world.cityPass = 0;
   world.banner = "EXIT PORTAL  ·  FLYING OUT";
-  world.bannerTimer = 1.8;
+  world.bannerTimer = 3.8;
   world.waveName = world.banner;
 }
 
@@ -2677,7 +2709,7 @@ function director(world, dt) {
         world.phase = "dock";
         world.cityLeg = "dock";
         world.banner = `DOCKED  ·  ${DOCK_NAMES[world.dockCity] || "SPACE CITY"}`;
-        world.bannerTimer = 2.4;
+        world.bannerTimer = 4.2;
         world.waveName = world.banner;
       }
     }
@@ -2811,14 +2843,14 @@ function director(world, dt) {
       world.phase = "clear";
       world.phaseTimer = 4;
       world.banner = "ARENA CLEAR  ·  OPEN GALAXY MAP";
-      world.bannerTimer = 3.2;
+      world.bannerTimer = 4.6;
       return;
     }
     if (world.arena && world.stageTime >= limit * (144 / 184) && !world.boss) {
       world.phase = "warning";
       world.phaseTimer = 2.4;
       world.banner = "WARNING  ·  DREADNOUGHT";
-      world.bannerTimer = 2.4;
+      world.bannerTimer = 4.2;
       pushEvent(world, { kind: "bossWarn" });
       return;
     }
@@ -2826,7 +2858,7 @@ function director(world, dt) {
       world.phase = "warning";
       world.phaseTimer = 2.8;
       world.banner = `WARNING  ·  ${stageInfo(world.stage).boss}`;
-      world.bannerTimer = 2.8;
+      world.bannerTimer = 4.6;
       pushEvent(world, { kind: "bossWarn" });
     }
     return;
@@ -2846,7 +2878,7 @@ function director(world, dt) {
         world.phase = "stage";
         world.stageTime = 8;
         world.banner = "HOLD THE ARENA OR WARP OUT";
-        world.bannerTimer = 2;
+        world.bannerTimer = 4.2;
       } else if (world.stage >= STAGES.length) {
         world.victory = true;
         world.over = true;
@@ -2860,7 +2892,7 @@ function director(world, dt) {
 
 function updateMission(world, dt) {
   const mission = world.mission;
-  const pace = mission.difficulty === "ace" ? 0.48 : mission.difficulty === "veteran" ? 0.62 : 0.78;
+  const pace = mission.difficulty === "easy" ? 1.25 : mission.difficulty === "ace" ? 0.48 : mission.difficulty === "veteran" ? 0.62 : 0.78;
   world.spawnAcc += dt;
   if (world.spawnAcc >= pace && world.enemies.length < 14) {
     world.spawnAcc = 0;
@@ -2927,8 +2959,11 @@ export function stepWorld(world, dt) {
 /** v15.13 beginner-friendly mission timers: 15 min for Stage 1, 10 min for later stages. */
 export const STAGE1_LIMIT = 900;
 export const STAGE_LIMIT = 600;
+export const STAGE1_EASY_LIMIT = 180;
 export function stageLimitFor(world) {
-  return (world && (world.stage || 1) <= 1) ? STAGE1_LIMIT : STAGE_LIMIT;
+  const s1 = world && (world.stage || 1) <= 1;
+  if (s1 && worldDifficulty(world) === "easy") return STAGE1_EASY_LIMIT;
+  return s1 ? STAGE1_LIMIT : STAGE_LIMIT;
 }
 
 export function snapshot(world) {
@@ -2936,6 +2971,7 @@ export function snapshot(world) {
     time: world.time,
     stageTime: world.stageTime || 0,
     stageLimit: stageLimitFor(world),
+    difficulty: worldDifficulty(world),
     z: world.z,
     stage: world.stage,
     stageName: world.stageName,
@@ -3137,7 +3173,7 @@ function updateVoyage(world, dt) {
         p.power = 100;
         world.efficiency = Math.min(100, (world.efficiency || 0) + 4);
         world.banner = "REFUEL COMPLETE";
-        world.bannerTimer = 1.6;
+        world.bannerTimer = 3.8;
       }
     }
   }
@@ -3153,7 +3189,7 @@ function updateVoyage(world, dt) {
     world.wear = Math.max(0, (world.wear || 0) - 3);
     world.score += 120;
     world.banner = `REPAIRED  ·  ${site.kind.toUpperCase()}`;
-    world.bannerTimer = 1.8;
+    world.bannerTimer = 3.8;
   }
   if (world.cruise) world.wear = Math.min(100, (world.wear || 0) + dt * 0.8);
   for (const p of world.players) {
@@ -3230,7 +3266,7 @@ export function beginSkim(world) {
   world.palette = "earth";
   world.galaxy = "milkyway";
   world.banner = "LUNAR SKIM  ·  LOW ALTITUDE";
-  world.bannerTimer = 2.4;
+  world.bannerTimer = 4.2;
   world.waveName = "LOW-ALTITUDE LUNAR SKIM";
   world.radio = "Steady glide. The cratered surface is close. Earth sits on the horizon.";
   grantKnowledge(world, "airless-moon", 100);
@@ -3252,7 +3288,7 @@ export function endSkim(world) {
   world.phase = "stage";
   world.cruise = false;
   world.banner = "RETURN TO SURVEY LANE";
-  world.bannerTimer = 1.6;
+  world.bannerTimer = 3.8;
   world.waveName = stageInfo(world.stage).name;
   return true;
 }
@@ -3266,7 +3302,7 @@ export function beginFlyover(world, bodyId) {
   world.flyBody = bodyId || (world.sector === "earth" ? "moon" : world.sector);
   world.flyOrbit = 0.4;
   world.banner = `FLYOVER  ·  ${String(world.flyBody).toUpperCase()}`;
-  world.bannerTimer = 2;
+  world.bannerTimer = 4.2;
   world.waveName = world.banner;
   return true;
 }
@@ -3276,7 +3312,7 @@ export function endFlyover(world) {
   world.phase = "stage";
   world.flyBody = "";
   world.banner = "RETURN TO SURVEY LANE";
-  world.bannerTimer = 1.6;
+  world.bannerTimer = 3.8;
   return true;
 }
 
@@ -3297,7 +3333,7 @@ export function applyMaintenance(world, playerId, task) {
   if (task === "refuel") p.power = 100;
   if (task === "heatshield") p.hp = Math.min(p.maxHp, p.hp + 8);
   world.banner = `MAINTENANCE  ·  ${task.toUpperCase()}`;
-  world.bannerTimer = 1.5;
+  world.bannerTimer = 3.8;
   return true;
 }
 

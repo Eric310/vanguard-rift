@@ -37,12 +37,12 @@
             <div class="hud-brand">VANGUARD RIFT</div>
             <div id="hud-score">SCORE 0000000</div>
           </div>
-          <div class="hud-center">
+          <div id="hud-center-panel" class="hud-center">
             <div id="hud-stage">STAGE 1</div>
             <div class="progress"><i id="hud-progress"></i></div>
             <div id="hud-route">EARTH / MOON → MARS / PHOBOS → JUPITER / EUROPA</div>
             <div id="hud-multi">MULTIPLIER x1.0 · LIVES 3</div>
-            <div id="hud-power-alert" class="power-alert hidden">LOW POWER — DOCK AT SPACE CITY TO RECHARGE</div>
+            <div id="hud-power-alert" class="power-alert hidden">LOW POWER — EASE OFF BOOST OR DOCK HAVEN TO RECHARGE</div>
             <div id="hud-efficiency">EFFICIENCY 100 · UPKEEP 0.22</div>
             <div id="hud-clock">GST 00:00 · SHIP 00:00</div>
             <div id="hud-knowledge">UNIVERSE KNOWLEDGE 0</div>
@@ -55,7 +55,22 @@
           <div class="boss-track"><i id="hud-boss-bar"></i></div>
         </div>
         <div id="hud-banner"></div>
-        <div id="hud-radio"></div>
+        <div id="hud-radio" role="status" aria-live="polite"></div>
+        <div id="hud-radio-drawer" class="hud-radio-drawer" aria-label="Radio and mission briefing">
+          <div class="drawer-head">
+            <span>RADIO / BRIEFING</span>
+            <button type="button" class="drawer-close" data-close-drawer="radio" aria-label="Close radio panel">×</button>
+          </div>
+          <div id="hud-radio-drawer-body" class="hud-radio-drawer-body">No incoming transmissions.</div>
+        </div>
+        <div id="hud-edge-tabs-left" class="hud-edge-tabs left" aria-label="Left HUD drawers">
+          <button id="tab-hud" class="hud-edge-tab" type="button" data-drawer="hud" aria-expanded="false" aria-controls="hud-center-panel">HUD</button>
+          <button id="tab-actions" class="hud-edge-tab" type="button" data-drawer="actions" aria-expanded="false" aria-controls="hud-cluster-left">ACTIONS</button>
+        </div>
+        <div id="hud-edge-tabs-right" class="hud-edge-tabs right" aria-label="Right HUD drawers">
+          <button id="tab-system" class="hud-edge-tab" type="button" data-drawer="system" aria-expanded="false" aria-controls="hud-cluster-right">SYSTEM</button>
+          <button id="tab-radio" class="hud-edge-tab" type="button" data-drawer="radio" aria-expanded="false" aria-controls="hud-radio-drawer">RADIO<i id="tab-radio-dot" class="tab-dot hidden"></i></button>
+        </div>
         <div id="hud-warp" class="hidden">
           <div id="hud-warp-dest">HYPER-WARP</div>
           <div id="hud-warp-speed">0 km/s</div>
@@ -104,7 +119,7 @@
           <button id="btn-touch" class="touch-toggle" type="button">TOUCH: OFF</button>
           <button id="btn-gravity" class="cam-toggle" type="button">GRAV: ON</button>
           <button id="btn-mouse-steer" class="mouse-toggle" type="button">MOUSE STEER: ON</button>
-          <button id="btn-cam" class="cam-toggle" type="button">CAM: CHASE</button>
+          <button id="btn-cam" class="cam-toggle" type="button">CAM: COCKPIT</button>
         </div>
         <div id="fact-card" class="fact-card hidden"></div>
         <div id="body-labels"></div>
@@ -153,6 +168,7 @@
             <button id="btn-mute" class="ghost">Mute</button>
             <button id="btn-autofire" class="ghost">Auto-fire: Off</button>
             <button id="btn-quality" class="ghost" type="button">QUALITY: HIGH</button>
+            <button id="btn-difficulty" class="ghost" type="button">DIFFICULTY: EASY</button>
           </div>
           <button id="btn-codex-title" class="ghost" type="button">Knowledge Base</button>
           <div id="title-custom" class="custom-bay"></div>
@@ -289,6 +305,7 @@
             </label>
             <label>Difficulty
               <select id="mission-diff">
+                <option value="easy" selected>Easy (3-Min Level 1)</option>
                 <option value="standard">Standard</option>
                 <option value="veteran">Veteran</option>
                 <option value="ace">Ace</option>
@@ -386,11 +403,22 @@
 
       <div id="touch-controls" class="touch-controls hidden">
         <div id="touch-stick" class="touch-stick" aria-label="Steering stick"><i id="touch-knob"></i></div>
+        <div id="touch-throttle" class="touch-throttle" aria-label="Throttle controls">
+          <div class="touch-thr-btns">
+            <button id="touch-thr-down" type="button" aria-label="Decrease throttle">−</button>
+            <button id="touch-thr-stop" type="button" aria-label="Stop ship">STOP</button>
+            <button id="touch-thr-up" type="button" aria-label="Increase throttle">+</button>
+          </div>
+          <div class="touch-thr-slider-row">
+            <input id="touch-thr-slider" type="range" min="0" max="100" step="1" value="30" aria-label="Throttle percentage" />
+            <span id="touch-thr-val">30%</span>
+          </div>
+        </div>
         <div class="touch-actions">
           <button id="touch-fire" type="button">FIRE</button>
           <button id="touch-boost" type="button">BOOST</button>
           <button id="touch-missile" type="button">MISSILE</button>
-          <button id="touch-cockpit" type="button" aria-pressed="false">COCKPIT</button>
+          <button id="touch-cockpit" type="button" class="active" aria-pressed="true">COCKPIT</button>
         </div>
       </div>
 

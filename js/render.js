@@ -1140,7 +1140,7 @@ function buildScene(renderer, canvas, attempt) {
   const shipRim = new THREE.DirectionalLight(0x9ad8ff, 0.85);
   shipRim.position.set(-4, 2, -3);
   scene.add(shipKey, shipRim);
-  let cameraMode = "chase";
+  let cameraMode = "cockpit";
   let camBlend = 0;
   const smoothCamPos = new THREE.Vector3();
   const smoothCamLook = new THREE.Vector3();
@@ -1469,7 +1469,7 @@ function buildScene(renderer, canvas, attempt) {
       return quality;
     },
     setCameraMode(mode) {
-      cameraMode = mode === "bird" || mode === "cockpit" || mode === "interior" ? mode : "chase";
+      cameraMode = mode === "bird" || mode === "cockpit" || mode === "interior" || mode === "chase" ? mode : "cockpit";
     },
     getCameraMode() {
       return cameraMode;
@@ -2118,24 +2118,24 @@ function buildScene(renderer, canvas, attempt) {
         if (!beaconMesh) {
           beaconMesh = new THREE.Group();
           const core = new THREE.Mesh(
-            new THREE.OctahedronGeometry(0.7, 0),
-            new THREE.MeshStandardMaterial({ color: 0xff6b1a, emissive: 0xff6b1a, emissiveIntensity: 1.4, roughness: 0.3, metalness: 0.2 })
+            new THREE.OctahedronGeometry(0.48, 0),
+            new THREE.MeshStandardMaterial({ color: 0xff6b1a, emissive: 0xff6b1a, emissiveIntensity: 1.3, roughness: 0.3, metalness: 0.2 })
           );
           const ring = new THREE.Mesh(
-            new THREE.TorusGeometry(1.5, 0.08, 8, 28),
-            new THREE.MeshBasicMaterial({ color: 0xffe08a })
+            new THREE.TorusGeometry(1.05, 0.055, 8, 28),
+            new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.85 })
           );
           ring.rotation.x = Math.PI / 2;
           const beam = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.07, 0.07, 9, 8),
-            new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.9, depthWrite: false })
+            new THREE.CylinderGeometry(0.045, 0.045, 5.6, 8),
+            new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.45, depthWrite: false })
           );
-          beam.position.y = 4.2;
+          beam.position.y = 2.8;
           const tip = new THREE.Mesh(
-            new THREE.ConeGeometry(0.48, 1.15, 4),
-            new THREE.MeshBasicMaterial({ color: 0xfff6d2 })
+            new THREE.ConeGeometry(0.32, 0.8, 4),
+            new THREE.MeshBasicMaterial({ color: 0xfff6d2, transparent: true, opacity: 0.8 })
           );
-          tip.position.y = 8.6;
+          tip.position.y = 5.6;
           beaconMesh.add(core, ring, beam, tip);
           scene.add(beaconMesh);
         }
@@ -2217,14 +2217,16 @@ function buildScene(renderer, canvas, attempt) {
       if (command) {
         commandPost.position.set(0, 0, 0);
         commandPost.scale.setScalar(1);
-        commandPost.rotation.set(0.08, 0.35, 0);
+        commandPost.rotation.set(0.07, 0.38 + Math.sin(time * 0.12) * 0.05, 0);
         updateCommandPost(commandPost, time);
         const zShip = leg === "out" ? 18 + u * 24 : 54 - u * 28;
         live.position.set(1.2, 0.6, zShip);
-        camera.fov = 52;
-        camera.position.set(28 - u * 10, 16 - u * 6, 58 - u * 18);
-        camera.lookAt(0, 1.5, 2);
-        aimSun(new THREE.Vector3(0, 2, 0), 56, 28);
+        camera.fov = 48;
+        const driftX = Math.sin(time * 0.18) * 2.2;
+        const driftY = Math.cos(time * 0.14) * 1.1;
+        camera.position.set(25 - u * 9 + driftX, 13.5 - u * 4.5 + driftY, 54 - u * 16);
+        camera.lookAt(0, 1.8, 1.5);
+        aimSun(new THREE.Vector3(0, 4, -4), 64, 34);
       } else {
         city.position.set(0, 0, 0);
         city.scale.setScalar(1);

@@ -720,23 +720,42 @@ export function createReentryScene(renderer) {
     plasmaGroup.add(mesh);
   }
 
-  // E. Hypersonic Streaking Plasma Embers & Sparks
+  // E. Hypersonic Streaking Plasma Embers & Sparks (peeling directly off bow heat shield & underside hull)
   const EMBER_COUNT = 280;
   const emberPos = new Float32Array(EMBER_COUNT * 6);
   const emberCol = new Float32Array(EMBER_COUNT * 6);
   const emberMeta = [];
+  function spawnEmberOnHull(target, initialSpread = false) {
+    // Hull ogive runs from z = -4.6 (aft) to z = +3.6 (bow heat shield); never spawn ahead of nose!
+    const zSpawn = 3.4 - Math.random() * 7.4;
+    const tOgive = zSpawn <= 1.5 ? 1.0 : Math.max(0.18, Math.min(1.0, (4.2 - zSpawn) / 2.7));
+    const hullR = 0.96 * Math.pow(Math.sin(tOgive * Math.PI * 0.5), 0.72);
+    const ang = (Math.random() - 0.5) * Math.PI * 1.08;
+    const sx = Math.sin(ang) * (hullR + Math.random() * 0.16);
+    const sy = -Math.cos(ang) * (hullR * 0.92) + (Math.random() - 0.35) * 0.16;
+    const driftY = 0.20 + Math.random() * 0.24;
+    const driftX = (sx >= 0 ? 1 : -1) * (0.04 + Math.random() * 0.14) + (Math.random() - 0.5) * 0.08;
+    const travel = initialSpread ? Math.random() * 19.0 : 0;
+    target.x = sx + driftX * travel;
+    target.y = sy + driftY * travel;
+    target.z = zSpawn - travel;
+    target.driftY = driftY;
+    target.driftX = driftX;
+  }
   for (let i = 0; i < EMBER_COUNT; i++) {
     const isMagenta = Math.random() > 0.50;
-    emberMeta.push({
-      x: (Math.random() - 0.5) * 6.0,
-      y: -1.4 + Math.random() * 2.6,
-      z: 6.2 - Math.random() * 25.0,
+    const meta = {
+      x: 0,
+      y: 0,
+      z: 0,
       speed: 22.0 + Math.random() * 28.0,
-      len: 0.85 + Math.random() * 2.2,
-      driftY: 0.22 + Math.random() * 0.26,
-      driftX: (Math.random() - 0.5) * 0.20,
+      len: 0.85 + Math.random() * 2.1,
+      driftY: 0.22,
+      driftX: 0,
       isMagenta,
-    });
+    };
+    spawnEmberOnHull(meta, true);
+    emberMeta.push(meta);
     const c = isMagenta
       ? [1.0, 0.20, 0.88]
       : Math.random() > 0.35
@@ -832,17 +851,16 @@ export function createReentryScene(renderer) {
       e.y += e.speed * e.driftY * dt;
       e.x += e.speed * e.driftX * dt;
       if (e.z < -20.0 || e.y > 12.0) {
-        e.z = 5.4 - Math.random() * 5.0;
-        e.x = (Math.random() - 0.5) * 3.8;
-        e.y = -1.35 + Math.random() * 1.1;
+        spawnEmberOnHull(e, false);
       }
       const idx = i * 6;
+      // Head at current hull/wake point; tail strictly trails aft along -Z (never ahead of the ship)
       posArr[idx]     = e.x;
       posArr[idx + 1] = e.y;
       posArr[idx + 2] = e.z;
-      posArr[idx + 3] = e.x - e.driftX * e.len;
-      posArr[idx + 4] = e.y - e.driftY * e.len;
-      posArr[idx + 5] = e.z + e.len;
+      posArr[idx + 3] = e.x + e.driftX * e.len;
+      posArr[idx + 4] = e.y + e.driftY * e.len;
+      posArr[idx + 5] = e.z - e.len;
     }
     emberGeo.attributes.position.needsUpdate = true;
 

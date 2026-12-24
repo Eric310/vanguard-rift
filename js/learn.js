@@ -54,10 +54,10 @@ const step = (prompt, x, y, action, knowledge, points = 0, unlock = "") => ({
 export const CHAINS = {
   earth: {
     title: "MOON FAR-SIDE RELAY",
-    blurb: "Fly around to the Moon's far side, scan the dark-side relay, and collect the mission data pod.",
+    blurb: "Fly around to the Moon's far side, scan the far-side relay, and collect the mission data pod.",
     radio: "The far side never faces Earth. Round the Moon and find the relay beacon.",
     steps: [
-      step("OBJECTIVE: FLY TO FAR SIDE OF THE MOON — LOCATE THE DARK-SIDE RELAY BEACON", 12, 1.2, "approach", "tidal-lock"),
+      step("OBJECTIVE: FLY TO FAR SIDE OF THE MOON — LOCATE THE FAR-SIDE RELAY BEACON", 12, 1.2, "approach", "tidal-lock"),
       step("OBJECTIVE: SCAN THE RELAY — PICK UP THE MISSION DATA POD & +500 MISSION POINTS", 11, 1.8, "scan", "maria", 500),
       step("OBJECTIVE: FLY TO THE HANDOFF BEACON — RECEIVE YOUR NEXT MISSION COORDINATES", -9, 0.6, "approach", "sync-rot", 150, "RED FRONTIER · MARS / PHOBOS"),
     ],

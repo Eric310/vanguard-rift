@@ -27,8 +27,10 @@ const nav = createNav();
 if (typeof window !== 'undefined') window.__v15Nav = nav;
 const voice = createVoice((to, data) => net.signal(to, data));
 const touch = createTouch();
+const isTouchFirst = detectTouchDevice();
 const savedTouch = localStorage.getItem("vr-touch");
-touch.setEnabled(savedTouch == null ? detectTouchDevice() : savedTouch === "1");
+touch.setEnabled(savedTouch == null ? isTouchFirst : savedTouch === "1");
+document.body.classList.toggle("touch-device", isTouchFirst);
 document.body.classList.toggle("touch-on", touch.enabled);
 let gpFrame = { active: false, connected: false, steerX: 0, steerY: 0, lookX: 0, lookY: 0, throttle: 0, reverse: 0, throttleUp: false, throttleDown: false, dash: false, fire: false, stop: false, scan: false, missile: false, nova: false };
 const gamepad = createGamepad({
@@ -99,7 +101,8 @@ let evaLook = 0;
 let evaPointerX = null;
 let aimY = 0;
 let pointerOnCanvas = false;
-let mouseSteer = localStorage.getItem("vr-mouse-steer") !== "0";
+const savedMouseSteer = localStorage.getItem("vr-mouse-steer");
+let mouseSteer = savedMouseSteer != null ? savedMouseSteer === "1" : !isTouchFirst;
 let smoothSteerX = 0;
 let smoothSteerY = 0;
 let cockpitDraggingLook = false;
@@ -112,7 +115,7 @@ let wheelThrottleDelta = 0;
 window.addEventListener("wheel", (e) => { if (modalOpen()) return; wheelThrottleDelta += e.deltaY < 0 ? 1 : -1; }, { passive: true });
 let lastSteerAt = performance.now();
 let startStage = 1;
-let cameraMode = "chase";
+let cameraMode = "cockpit";
 let quality = localStorage.getItem("vr-quality") === "med" ? "med" : "high";
 let factsOn = true;
 let interiorDeck = "bridge";
@@ -622,7 +625,104 @@ syncGravityLabel();
 
 function syncMouseSteerLabel() {
   const btn = document.getElementById("btn-mouse-steer");
-  if (btn) btn.textContent = mouseSteer ? "MOUSE STEER: ON" : "MOUSE STEER: OFF";
+  if (btn) btn.textContent = mouseSteer ? "M-STEER: ON" : "M-STEER: OFF";
+}
+
+// Collapsible off-to-the-side HUD drawers (collapsed by default on mobile/touch; toggleable everywhere)
+const RADIO_TOAST_MS = 5000;
+let lastRadioText = "";
+let radioChangedAt = 0;
+let radioUnread = false;
+let radioFadeTimer = 0;
+let activeDrawer = null; // "hud" | "actions" | "system" | "radio" | null
+
+function isCompactHud() {
+  return isTouchFirst || window.innerWidth <= 950 || window.innerHeight <= 540 || document.body.classList.contains("touch-on");
+}
+
+function syncCompactHudMode() {
+  const compact = isCompactHud();
+  document.body.classList.toggle("mobile-hud", compact);
+  if (!compact && activeDrawer) {
+    setHudDrawer(null);
+  }
+}
+
+function setHudDrawer(name) {
+  const next = activeDrawer === name ? null : name;
+  activeDrawer = next;
+  const map = {
+    hud: { panel: document.getElementById("hud-center-panel"), tab: document.getElementById("tab-hud") },
+    actions: { panel: document.getElementById("hud-cluster-left"), tab: document.getElementById("tab-actions") },
+    system: { panel: document.getElementById("hud-cluster-right"), tab: document.getElementById("tab-system") },
+    radio: { panel: document.getElementById("hud-radio-drawer"), tab: document.getElementById("tab-radio") },
+  };
+  for (const [k, item] of Object.entries(map)) {
+    const open = next === k;
+    if (item.panel) item.panel.classList.toggle("drawer-open", open);
+    if (item.tab) {
+      item.tab.classList.toggle("active", open);
+      item.tab.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+  }
+  if (next === "radio") {
+    radioUnread = false;
+    const dot = document.getElementById("tab-radio-dot");
+    if (dot) dot.classList.add("hidden");
+  }
+}
+
+for (const tabBtn of document.querySelectorAll(".hud-edge-tab[data-drawer]")) {
+  tabBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setHudDrawer(tabBtn.dataset.drawer);
+    audio.ui();
+  });
+}
+for (const closeBtn of document.querySelectorAll("[data-close-drawer]")) {
+  closeBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setHudDrawer(null);
+    audio.ui();
+  });
+}
+window.addEventListener("resize", syncCompactHudMode);
+syncCompactHudMode();
+syncMouseSteerLabel();
+syncCamLabel();
+
+function updateRadioToast(text) {
+  const clean = (text || "").trim();
+  const radioEl = document.getElementById("hud-radio");
+  const drawerBody = document.getElementById("hud-radio-drawer-body");
+  const dot = document.getElementById("tab-radio-dot");
+  const now = performance.now();
+
+  if (clean && clean !== lastRadioText) {
+    lastRadioText = clean;
+    radioChangedAt = now;
+    // Fade on a wall-clock timer as well as on frame updates, so the toast still
+    // dismisses ~5 s after it appears even if rendering is stalled or very slow.
+    if (radioFadeTimer) clearTimeout(radioFadeTimer);
+    radioFadeTimer = setTimeout(() => {
+      radioFadeTimer = 0;
+      const el = document.getElementById("hud-radio");
+      if (el && lastRadioText) el.classList.add("radio-faded");
+    }, RADIO_TOAST_MS + 50);
+    radioUnread = activeDrawer !== "radio";
+    if (drawerBody) drawerBody.textContent = clean;
+    if (dot) dot.classList.toggle("hidden", !radioUnread);
+  }
+  if (!radioEl) return;
+  if (!clean) {
+    radioEl.textContent = "";
+    radioEl.classList.add("radio-faded");
+    return;
+  }
+  radioEl.textContent = clean;
+  const elapsed = now - radioChangedAt;
+  const shouldFade = elapsed >= RADIO_TOAST_MS || activeDrawer === "radio";
+  radioEl.classList.toggle("radio-faded", shouldFade);
 }
 
 function toggleMouseSteer() {
@@ -664,9 +764,10 @@ function currentInput() {
     down: keys.has("KeyS") || keys.has("ArrowDown"),
     pitchUp: keys.has("ArrowUp"),
     pitchDown: keys.has("ArrowDown"),
-    throttleUp: keys.has("KeyW") || keys.has("Equal") || keys.has("NumpadAdd") || gp.throttleUp,
-    throttleDown: keys.has("KeyS") || keys.has("Minus") || keys.has("NumpadSubtract") || gp.throttleDown,
-    stop: keys.has("KeyX") || gp.stop,
+    throttleUp: keys.has("KeyW") || keys.has("Equal") || keys.has("NumpadAdd") || gp.throttleUp || (touch.enabled && pad.throttleUp),
+    throttleDown: keys.has("KeyS") || keys.has("Minus") || keys.has("NumpadSubtract") || gp.throttleDown || (touch.enabled && pad.throttleDown),
+    stop: keys.has("KeyX") || gp.stop || (touch.enabled && pad.stop),
+    throttleSet: touch.enabled ? pad.throttleSet : null,
     strafeLeft: keys.has("KeyQ"),
     strafeRight: !eva && keys.has("KeyE"),
     wheelDelta: wd,
@@ -994,10 +1095,15 @@ function updateHud(state, id) {
   const hudStageEl = document.getElementById("hud-stage");
   if (state.missionTitle && (!hudStageEl || state.missionTitle !== hudStageEl.textContent)) route.textContent = state.missionTitle;
   const hintEl = document.getElementById("hud-hint");
-  if (hintEl) hintEl.style.opacity = (state.time || 0) > 8 ? "0" : "0.92";
+  if (hintEl) {
+    if (isTouchFirst || document.body.classList.contains("touch-device")) {
+      hintEl.style.display = "none";
+    } else {
+      hintEl.style.opacity = (state.time || 0) > 8 ? "0" : "0.92";
+    }
+  }
   if (state.cruise) route.textContent += "  ·  SUPER-CRUISE";
-  const radio = document.getElementById("hud-radio");
-  radio.textContent = state.briefing || state.radio || "";
+  updateRadioToast(state.briefing || state.radio || "");
   const warp = document.getElementById("hud-warp");
   if (state.phase === "warp") {
     warp.classList.remove("hidden");
@@ -1015,6 +1121,7 @@ function updateHud(state, id) {
     const spd = Math.round(Math.abs(me.speed || 0));
     const zone = me.speedZone ? `${me.speedZone} · ` : "";
     spdEl.textContent = me.boosting ? `${zone}BOOST · ${spd} u/s` : me.braking ? `${zone}RETRO · ${spd} u/s` : thrVal === 0 ? `${zone}HOVER · 0%` : `${zone}${thrVal}% · ${spd} u/s`;
+    if (touch.syncThrottle) touch.syncThrottle(me.throttle == null ? 0.30 : me.throttle);
   }
   document.getElementById("hud-power-alert").classList.toggle("hidden", !(power < 25));
   const canDock = state.phase === "stage" || state.phase === "clear" || state.phase === "briefing" || state.phase === "dyson";
@@ -1219,18 +1326,42 @@ async function ensureNet() {
   await net.connect();
 }
 
+const SOLO_DIFFS = ["easy", "standard", "veteran", "ace"];
+let soloDifficulty = (() => {
+  try {
+    const saved = localStorage.getItem("vr-difficulty");
+    return SOLO_DIFFS.includes(saved) ? saved : "easy";
+  } catch { return "easy"; }
+})();
+function syncDifficultyLabel() {
+  const btn = document.getElementById("btn-difficulty");
+  if (btn) btn.textContent = `DIFFICULTY: ${soloDifficulty.toUpperCase()}`;
+}
+syncDifficultyLabel();
+const diffBtn = document.getElementById("btn-difficulty");
+if (diffBtn) {
+  diffBtn.addEventListener("click", () => {
+    const idx = SOLO_DIFFS.indexOf(soloDifficulty);
+    soloDifficulty = SOLO_DIFFS[(idx + 1) % SOLO_DIFFS.length];
+    try { localStorage.setItem("vr-difficulty", soloDifficulty); } catch {}
+    syncDifficultyLabel();
+  });
+}
+
 function startSolo(scenario) {
   disarmWeapons();
   localId = "p1";
   world = createWorld({
     mode: "solo",
     scenario: scenario || "",
+    difficulty: soloDifficulty,
     startStage,
     dest: startDest,
     players: [{ id: "p1", name: callsignInput.value || "Pilot", color, pattern, trailColor, shipName, shipLogo, shipClass, fit, loadout }],
   });
   show("play");
   mode = "solo";
+  syncCamLabel();
   voice.setLocalId(localId);
   audio.unlock();
 }
@@ -1244,7 +1375,7 @@ function returnToTitle() {
   voice.setTalking(false);
   if (lobby) net.leave();
   lobby = null;
-  cameraMode = "chase";
+  cameraMode = "cockpit";
   interiorDeck = "bridge";
   interiorWalk = 0;
   for (const id of ["codex-screen", "debrief-screen", "nav-screen", "galaxy-screen", "mission-screen", "dock-screen", "lobby-screen", "launcher-screen"]) {
@@ -1625,6 +1756,18 @@ if (typeof window !== "undefined") {
   window.__v15SetCameraMode = (m) => { cameraMode = m; syncCamLabel(); };
   window.__v15GetDebug = () => ({
     cameraMode,
+    difficulty: soloDifficulty,
+    getWorld: () => world,
+    mouseSteer,
+    touchEnabled: touch.enabled,
+    isTouchFirst,
+    activeDrawer,
+    radioFaded: document.getElementById("hud-radio")?.classList.contains("radio-faded") ?? null,
+    radioText: lastRadioText,
+    throttle: world && world.players[0] ? world.players[0].throttle : null,
+    speed: world && world.players[0] ? world.players[0].speed : null,
+    yaw: world && world.players[0] ? world.players[0].yaw : null,
+    pitch: world && world.players[0] ? world.players[0].pitch : null,
     stageTime: world ? world.stageTime : 0,
     phase: world ? world.phase : "",
     mfdStats: renderer.getMFDStats ? renderer.getMFDStats() : {},
@@ -1661,6 +1804,7 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "KeyC" && !e.repeat && (mode === "solo" || mode === "coop")) toggleCamera();
   if (e.code === "KeyV" && !e.repeat && (mode === "solo" || mode === "coop") && !modalOpen()) toggleMouseSteer();
   if (e.code === "KeyG" && !e.repeat && (mode === "solo" || mode === "coop") && !modalOpen()) toggleGravity();
+  if (e.code === "KeyH" && !e.repeat && (mode === "solo" || mode === "coop") && !modalOpen() && !(e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) && window.__edgeHud && window.__edgeHud.toggleHud) window.__edgeHud.toggleHud();
   if (e.code === "Home" && cameraMode === "cockpit") applyCockpitLookDeg(0, 0);
   if (e.code === "KeyF" && !e.repeat) disarmWeapons();
   if (e.code === "Enter" && (mode === "solo" || mode === "coop")) {
@@ -2504,3 +2648,6 @@ if (typeof window !== "undefined") {
     },
   };
 }
+
+import { initEdgeHud } from "./edgehud.js";
+initEdgeHud();
