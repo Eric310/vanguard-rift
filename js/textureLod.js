@@ -28,6 +28,32 @@ function getSharedSphereGeo(segs) {
   return g;
 }
 
+function vrIsAppleTouch() {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  if (/iPhone|iPad|iPod/i.test(ua)) return true;
+  return navigator.platform === "MacIntel" && (navigator.maxTouchPoints || 0) > 1;
+}
+
+// Replace a large image with a downscaled canvas (longest side <= maxSide) before it is uploaded to the GPU.
+function vrDownscaleTextureForMobile(tex, maxSide) {
+  const img = tex && tex.image;
+  if (!img) return;
+  const w = img.width || img.naturalWidth || 0;
+  const h = img.height || img.naturalHeight || 0;
+  if (!w || !h || Math.max(w, h) <= maxSide) return;
+  const k = maxSide / Math.max(w, h);
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(w * k));
+  c.height = Math.max(1, Math.round(h * k));
+  const g = c.getContext("2d");
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = "high";
+  g.drawImage(img, 0, 0, c.width, c.height);
+  tex.image = c;
+  tex.needsUpdate = true;
+}
+
 export function detectDeviceProfile(renderer) {
   const ua = (typeof navigator !== "undefined" && navigator.userAgent) || "";
   const isMobileUa = /Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua);
@@ -46,10 +72,12 @@ export function detectDeviceProfile(renderer) {
       : 4096;
 
   const isMobile = isMobileUa || touchNarrow || lowMem;
+  const appleTouch = vrIsAppleTouch();
   const maxTier = isMobile || maxTexSize < 4096 ? 1 : 2;
 
   return {
     isMobile,
+    appleTouch,
     isMobileUa,
     touchNarrow,
     lowMem,
@@ -461,7 +489,10 @@ export function createTextureLodManager({
         .catch((err) => {
           warnOnce(id + ":t0", "KTX2 tier0 failed for " + id + ", falling back to JPG", err);
           const fbFile = options.fallbackFile || id + ".jpg";
-          const fbTex = fallbackLoader.load("./textures/" + fbFile);
+          const fbTex = fallbackLoader.load("./textures/" + fbFile, (t) => {
+            // iOS/iPadOS (where KTX2/Basis often falls back to the full 3840x1920 JPG): downscale to <=1024 before GPU upload.
+            if (profile.appleTouch) vrDownscaleTextureForMobile(t, 1024);
+          });
           configureTex(fbTex, true, aniso);
           entry.tier0Tex = fbTex;
           if (entry.currentTier === 0) {

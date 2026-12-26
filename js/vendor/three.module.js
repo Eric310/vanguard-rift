@@ -16550,7 +16550,7 @@ class PMREMGenerator {
 
 		this._renderer.xr.enabled = false;
 
-		this._setSize( 256 );
+		this._setSize( ( typeof navigator !== 'undefined' && ( /iPhone|iPad|iPod/i.test( navigator.userAgent || '' ) || ( navigator.platform === 'MacIntel' && ( navigator.maxTouchPoints || 0 ) > 1 ) ) ) ? 64 : 256 ); // iOS/iPadOS: smaller PMREM cube-UV targets to save GPU memory
 
 		const cubeUVRenderTarget = this._allocateTargets();
 		cubeUVRenderTarget.depthBuffer = true;

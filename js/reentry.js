@@ -1,6 +1,30 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
+function vrAppleTouchHere() {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  if (/iPhone|iPad|iPod/i.test(ua)) return true;
+  return navigator.platform === "MacIntel" && (navigator.maxTouchPoints || 0) > 1;
+}
+function vrDownscaleTexHere(tex, maxSide) {
+  const img = tex && tex.image;
+  if (!img || !vrAppleTouchHere()) return;
+  const w = img.width || img.naturalWidth || 0;
+  const h = img.height || img.naturalHeight || 0;
+  if (!w || !h || Math.max(w, h) <= maxSide) return;
+  const k = maxSide / Math.max(w, h);
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(w * k));
+  c.height = Math.max(1, Math.round(h * k));
+  const g = c.getContext("2d");
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = "high";
+  g.drawImage(img, 0, 0, c.width, c.height);
+  tex.image = c;
+  tex.needsUpdate = true;
+}
+
 // ============================================================================
 // Vanguard Rift — Cinema-Quality 3D Atmospheric Re-entry & Plasma Wake
 // 100% original MIT-licensed procedural GLSL shaders + Blender 4.3.2 GLB
@@ -516,10 +540,10 @@ export function createReentryScene(renderer) {
   root.add(earthGroup);
 
   const texLoader = new THREE.TextureLoader();
-  const earthTex = texLoader.load("./textures/earth.jpg");
+  const earthTex = texLoader.load("./textures/earth.jpg", (t) => vrDownscaleTexHere(t, 1024));
   earthTex.colorSpace = THREE.SRGBColorSpace;
   earthTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const cloudTex = texLoader.load("./textures/earth_clouds.jpg");
+  const cloudTex = texLoader.load("./textures/earth_clouds.jpg", (t) => vrDownscaleTexHere(t, 1024));
   cloudTex.colorSpace = THREE.SRGBColorSpace;
   const cityTex = makeCityLightsTexture();
 

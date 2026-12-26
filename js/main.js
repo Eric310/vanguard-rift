@@ -119,7 +119,17 @@ window.addEventListener("wheel", (e) => { if (modalOpen()) return; wheelThrottle
 let lastSteerAt = performance.now();
 let startStage = 1;
 let cameraMode = "cockpit";
-let quality = localStorage.getItem("vr-quality") === "med" ? "med" : "high";
+function vrIsAppleTouchDevice() {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  if (/iPhone|iPad|iPod/i.test(ua)) return true;
+  // iPadOS 13+ Safari reports a desktop Mac user agent
+  return navigator.platform === "MacIntel" && (navigator.maxTouchPoints || 0) > 1;
+}
+const VR_IOS = vrIsAppleTouchDevice();
+// iOS/iPadOS: default to MED (DPR 1.0, 512 shadow map, no bloom targets) unless the player saved a choice.
+const vrSavedQuality = localStorage.getItem("vr-quality");
+let quality = vrSavedQuality === "med" ? "med" : vrSavedQuality === "high" ? "high" : VR_IOS ? "med" : "high";
 let factsOn = true;
 let interiorDeck = "bridge";
 let interiorWalk = 0;
@@ -1858,7 +1868,19 @@ window.addEventListener("keyup", (e) => {
 });
 
 const CAPTURE_MODE = typeof location !== "undefined" && location.search.includes("capture=1");
+// While the standalone Mars Ambush mission is open it owns the screen, so the main #game
+// render loop skips simulation + rendering (0 main GPU frames) and resumes on exit.
+let mainRenderPaused = false;
+let mainFramesRendered = 0;
+window.__vrMainFrames = () => mainFramesRendered;
+window.__vrMainRenderPaused = () => mainRenderPaused;
 function frame(now) {
+  if (mainRenderPaused) {
+    last = now;
+    requestAnimationFrame(frame);
+    return;
+  }
+  mainFramesRendered++;
   if (CAPTURE_MODE && window.__v15ManualCapture) {
     requestAnimationFrame(frame);
     return;
@@ -2697,9 +2719,47 @@ initEdgeHud();
 // ---------------------------------------------------------------------------
 let marsAmbushMission = null;
 let marsAmbushLoading = false;
+// Mobile/iOS: shrink the hidden main canvas backing store (and free its shadow map) while Mars is open,
+// so two large WebGL backbuffers + shadow maps never sit in iOS GPU memory at the same time.
+let mainCanvasSaved = null;
+function vrIsMobileGpuDevice() {
+  if (VR_IOS) return true;
+  const ua = navigator.userAgent || "";
+  if (/Android|Mobile|Silk|Kindle/i.test(ua)) return true;
+  return (navigator.maxTouchPoints || 0) > 0 && Math.min(window.innerWidth || 1280, window.innerHeight || 720) <= 900;
+}
+function suspendMainRenderForMars() {
+  mainRenderPaused = true;
+  const game = document.getElementById("game");
+  if (!game) return;
+  game.style.visibility = "hidden";
+  if (vrIsMobileGpuDevice() && !mainCanvasSaved) {
+    mainCanvasSaved = { w: game.width, h: game.height };
+    try { if (renderer.releaseShadowMapForSuspend) renderer.releaseShadowMapForSuspend(); } catch {}
+    game.width = 1;
+    game.height = 1;
+  }
+}
+function resumeMainRenderAfterMars() {
+  const game = document.getElementById("game");
+  if (game) {
+    if (mainCanvasSaved) {
+      game.width = mainCanvasSaved.w;
+      game.height = mainCanvasSaved.h;
+      mainCanvasSaved = null;
+      try { renderer.setQuality(quality); } catch {}
+    }
+    game.style.visibility = "";
+  }
+  mainRenderPaused = false;
+  last = performance.now();
+}
+window.__vrPauseMainRender = (paused) => { if (paused) suspendMainRenderForMars(); else resumeMainRenderAfterMars(); };
+
 async function launchMarsAmbush() {
   if (marsAmbushMission || marsAmbushLoading) return;
   marsAmbushLoading = true;
+  suspendMainRenderForMars();
   const root = document.getElementById("mars-ambush-root");
   try {
     audio.unlock();
@@ -2745,6 +2805,7 @@ function exitMarsAmbush() {
   document.body.classList.remove("mars-ambush-active");
   mode = "title";
   show("title");
+  resumeMainRenderAfterMars();
 }
 {
   const btn = document.getElementById("btn-mars-ambush");

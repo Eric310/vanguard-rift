@@ -2,6 +2,30 @@
 
 import * as THREE from "three";
 
+function vrAppleTouchHere() {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  if (/iPhone|iPad|iPod/i.test(ua)) return true;
+  return navigator.platform === "MacIntel" && (navigator.maxTouchPoints || 0) > 1;
+}
+function vrDownscaleTexHere(tex, maxSide) {
+  const img = tex && tex.image;
+  if (!img || !vrAppleTouchHere()) return;
+  const w = img.width || img.naturalWidth || 0;
+  const h = img.height || img.naturalHeight || 0;
+  if (!w || !h || Math.max(w, h) <= maxSide) return;
+  const k = maxSide / Math.max(w, h);
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(w * k));
+  c.height = Math.max(1, Math.round(h * k));
+  const g = c.getContext("2d");
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = "high";
+  g.drawImage(img, 0, 0, c.width, c.height);
+  tex.image = c;
+  tex.needsUpdate = true;
+}
+
 function craterHeight(x, z) {
   const broad = Math.sin(x * 0.22) * Math.cos(z * 0.16) * 0.9;
   const ridge = Math.sin(x * 0.07 + 1.2) * 0.38;
@@ -24,7 +48,7 @@ export function createSkimRig() {
   const pos = geo.attributes.position;
   const baseZ = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) baseZ[i] = pos.getZ(i);
-  const moonTex = new THREE.TextureLoader().load("./textures/moon.jpg");
+  const moonTex = new THREE.TextureLoader().load("./textures/moon.jpg", (t) => vrDownscaleTexHere(t, 1024));
   moonTex.colorSpace = THREE.SRGBColorSpace;
   moonTex.wrapS = THREE.RepeatWrapping;
   moonTex.wrapT = THREE.RepeatWrapping;
@@ -45,7 +69,7 @@ export function createSkimRig() {
   ground.name = "skim-ground";
   root.add(ground);
 
-  const earthTex = new THREE.TextureLoader().load("./textures/earth.jpg");
+  const earthTex = new THREE.TextureLoader().load("./textures/earth.jpg", (t) => vrDownscaleTexHere(t, 1024));
   earthTex.colorSpace = THREE.SRGBColorSpace;
   const planet = new THREE.Mesh(
     new THREE.SphereGeometry(16, 64, 48),

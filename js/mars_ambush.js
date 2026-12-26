@@ -66,6 +66,73 @@ function makeRadialSprite(colorInner, colorOuter) {
   });
 }
 
+// -----------------------------------------------------------------------------
+// Mobile / iOS / iPadOS GPU budget (Safari Jetsam protection).
+// iPadOS reports a desktop Mac UA, so also treat MacIntel + multi-touch as iPad.
+// -----------------------------------------------------------------------------
+export function vrIsAppleTouch() {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  if (/iPhone|iPad|iPod/i.test(ua)) return true;
+  return navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1;
+}
+export function vrIsMobileGpu() {
+  if (typeof navigator === 'undefined' || typeof window === 'undefined') return false;
+  if (vrIsAppleTouch()) return true;
+  const ua = navigator.userAgent || '';
+  if (/Android|Mobile|Silk|Kindle/i.test(ua)) return true;
+  const touch = (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
+  return touch && Math.min(window.innerWidth || 1280, window.innerHeight || 720) <= 900;
+}
+const MARS_MOBILE = vrIsMobileGpu();
+
+// Downscale an image/bitmap/canvas so its longest side is <= maxSide. Returns the source unchanged if already small.
+function vrDownscaleSource(img, maxSide) {
+  if (!img || Array.isArray(img)) return img;
+  const w = img.width || img.naturalWidth || 0;
+  const h = img.height || img.naturalHeight || 0;
+  if (!w || !h || Math.max(w, h) <= maxSide) return img;
+  const k = maxSide / Math.max(w, h);
+  const nw = Math.max(1, Math.round(w * k));
+  const nh = Math.max(1, Math.round(h * k));
+  const c = document.createElement('canvas');
+  c.width = nw; c.height = nh;
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(img, 0, 0, nw, nh);
+  if (typeof ImageBitmap !== 'undefined' && img instanceof ImageBitmap && img.close) { try { img.close(); } catch (_) {} }
+  return c;
+}
+const vrDownscaledSources = new WeakSet();
+function vrDownscaleTexture(tex, maxSide) {
+  if (!tex || !tex.isTexture || !tex.image || tex.isRenderTargetTexture) return false;
+  const src = tex.source;
+  if (src && vrDownscaledSources.has(src)) return false;
+  const before = tex.image;
+  const after = vrDownscaleSource(before, maxSide);
+  if (after === before) return false;
+  tex.image = after;
+  tex.needsUpdate = true;
+  if (src) vrDownscaledSources.add(src);
+  return true;
+}
+function vrDownscaleTree(root, maxSide) {
+  if (!root) return 0;
+  let n = 0;
+  const seen = new Set();
+  const handle = (t) => { if (t && t.isTexture && !seen.has(t)) { seen.add(t); if (vrDownscaleTexture(t, maxSide)) n++; } };
+  root.traverse((o) => {
+    const mats = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
+    for (const mat of mats) {
+      if (!mat) continue;
+      for (const k in mat) handle(mat[k]);
+      if (mat.uniforms) for (const k in mat.uniforms) { const u = mat.uniforms[k]; if (u) handle(u.value); }
+    }
+  });
+  return n;
+}
+
 const GLSL_OUT = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 
 // -----------------------------------------------------------------------------
@@ -78,9 +145,14 @@ export async function createMarsAmbushMission(opts = {}) {
   const width = () => container.clientWidth || window.innerWidth;
   const height = () => container.clientHeight || window.innerHeight;
 
-  const renderer = opts.renderer || new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+  // Mobile/iOS: no MSAA, no preserved drawing buffer (Playwright screenshots read the composited page), DPR capped at 1.0.
+  const renderer = opts.renderer || new THREE.WebGLRenderer(MARS_MOBILE
+    ? { antialias: false, preserveDrawingBuffer: false, powerPreference: 'default' }
+    : { antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
   const ownsRenderer = !opts.renderer;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MARS_MOBILE ? 1.0 : 1.75));
+  renderer.shadowMap.enabled = false;
+  renderer.shadowMap.autoUpdate = !MARS_MOBILE ? renderer.shadowMap.autoUpdate : false;
   renderer.setSize(width(), height());
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -119,6 +191,10 @@ export async function createMarsAmbushMission(opts = {}) {
   ]);
   texRegolith.wrapS = texRegolith.wrapT = THREE.RepeatWrapping;
   texHorizon.wrapS = THREE.RepeatWrapping; texHorizon.wrapT = THREE.ClampToEdgeWrapping;
+  if (MARS_MOBILE) {
+    // 4096x718 horizon -> 1024x180, 2048x1933 hemisphere -> ~1024x966, 1920x1080 Jezero -> 1024x576 (desktop keeps full resolution)
+    for (const t of [texHemi, texGlobe, texJezero, texHorizon, texRegolith]) vrDownscaleTexture(t, 1024);
+  }
 
   // ---------------------------------------------------------------- sky dome
   const skyUniforms = {
@@ -1424,6 +1500,11 @@ export async function createMarsAmbushMission(opts = {}) {
   rimWarm.position.set(22, 8, -18);
   scene.add(rimWarm);
 
+  if (MARS_MOBILE) {
+    // Character maps: 2048 -> 512 (16x less VRAM per map incl. mipmaps), 1024 -> 512. Desktop keeps full-resolution crisp textures.
+    vrDownscaleTree(maleGltf.scene, 512);
+    vrDownscaleTree(femaleGltf.scene, 512);
+  }
   const templates = { male: maleGltf, female: femaleGltf };
   for (const tpl of [maleGltf, femaleGltf]) {
     tpl.scene.traverse((o) => {
@@ -1441,6 +1522,7 @@ export async function createMarsAmbushMission(opts = {}) {
   }
   {
     const robotGltf = await robotGltfPromise;
+    if (robotGltf && robotGltf.scene && MARS_MOBILE) vrDownscaleTree(robotGltf.scene, 512);
     if (robotGltf && robotGltf.scene) {
       const android = cloneSkeleton(robotGltf.scene);
       android.name = 'mars-player-android';
@@ -2303,6 +2385,7 @@ export async function createMarsAmbushMission(opts = {}) {
 
   // ---------------------------------------------------------------- main loop
   let running = true;
+  let disposed = false;
   let raf = 0;
   let lastDt = 1 / 60;
   function update(dt) {
@@ -2440,12 +2523,53 @@ export async function createMarsAmbushMission(opts = {}) {
     },
     setPlayer(x, z, yaw) { player.pos.set(x, marsWalkHeight(x, z), z); player.vel.set(0, 0, 0); player.group.position.copy(player.pos); if (yaw != null) camCtl.yaw = yaw; },
     setKeys(codes) { keys.clear(); for (const c of codes) keys.add(c); },
+    mobileGpu: MARS_MOBILE,
     dispose() {
+      if (disposed) return;
+      disposed = true;
       running = false; cancelAnimationFrame(raf);
       window.removeEventListener('keydown', onKeyDown); window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('mousemove', onMouseMove); window.removeEventListener('mouseup', onMouseUp); window.removeEventListener('resize', onResize);
+      // Release every GPU resource owned by this mission: geometries, materials, textures (all map slots + shader uniforms), skeletons, render targets.
+      const geos = new Set(), mats = new Set(), texs = new Set();
+      const collectMat = (mat) => {
+        if (!mat || mats.has(mat)) return;
+        mats.add(mat);
+        for (const k in mat) { const v = mat[k]; if (v && v.isTexture) texs.add(v); }
+        if (mat.uniforms) for (const k in mat.uniforms) { const u = mat.uniforms[k]; const v = u && u.value; if (v && v.isTexture) texs.add(v); else if (Array.isArray(v)) for (const x of v) if (x && x.isTexture) texs.add(x); }
+      };
+      const collectRoot = (root) => {
+        if (!root || !root.traverse) return;
+        root.traverse((o) => {
+          if (o.geometry) geos.add(o.geometry);
+          if (o.skeleton) { if (o.skeleton.boneTexture) texs.add(o.skeleton.boneTexture); try { o.skeleton.dispose(); } catch (_) {} }
+          if (Array.isArray(o.material)) o.material.forEach(collectMat); else collectMat(o.material);
+          if (o.isInstancedMesh && o.dispose) { try { o.dispose(); } catch (_) {} }
+        });
+      };
+      collectRoot(scene);
+      collectRoot(maleGltf && maleGltf.scene);
+      collectRoot(femaleGltf && femaleGltf.scene);
+      if (cinemaEnv) texs.add(cinemaEnv);
+      if (scene.environment) texs.add(scene.environment);
+      if (scene.background && scene.background.isTexture) texs.add(scene.background);
+      for (const t of [texHemi, texGlobe, texJezero, texHorizon, texRegolith]) if (t) texs.add(t);
+      for (const g of geos) { try { g.dispose(); } catch (_) {} }
+      for (const m of mats) { try { m.dispose(); } catch (_) {} }
+      for (const t of texs) {
+        try { t.dispose(); } catch (_) {}
+        const im = t.image;
+        if (typeof ImageBitmap !== 'undefined' && im instanceof ImageBitmap && im.close) { try { im.close(); } catch (_) {} }
+      }
+      try { scene.clear(); } catch (_) {}
       hud.remove(); menu.remove();
-      if (ownsRenderer) { renderer.dispose(); canvas.remove(); }
+      if (ownsRenderer) {
+        try { renderer.renderLists && renderer.renderLists.dispose(); } catch (_) {}
+        try { renderer.dispose(); } catch (_) {}
+        try { renderer.forceContextLoss(); } catch (_) {}
+        canvas.remove();
+      }
+      if (window.__marsAmbush === api) window.__marsAmbush = null;
     },
   };
 

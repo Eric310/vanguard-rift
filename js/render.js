@@ -708,9 +708,18 @@ export function createRenderer(canvas) {
   }
 }
 
+function vrIsAppleTouchDevice() {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  if (/iPhone|iPad|iPod/i.test(ua)) return true;
+  // iPadOS 13+ Safari reports a desktop Mac user agent
+  return navigator.platform === "MacIntel" && (navigator.maxTouchPoints || 0) > 1;
+}
+const VR_IOS = vrIsAppleTouchDevice();
 function buildScene(renderer, canvas, attempt) {
   let quality = attempt > 0 ? "med" : "high";
-  let useComposer = attempt === 0;
+  // iOS/iPadOS: skip the bloom composer entirely so its half-float render targets are never allocated.
+  let useComposer = attempt === 0 && !VR_IOS;
   renderer.setPixelRatio(attempt > 0 ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
   const initW = Math.min(1920, Math.max(1280, window.innerWidth || 1920));
   const initH = Math.min(1080, Math.max(720, window.innerHeight || 1080));
@@ -730,7 +739,7 @@ function buildScene(renderer, canvas, attempt) {
   const key = new THREE.DirectionalLight(0xfff1d2, 1.85);
   key.position.set(48, 28, -18);
   key.castShadow = attempt === 0;
-  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.mapSize.set(VR_IOS ? 512 : 2048, VR_IOS ? 512 : 2048);
   key.shadow.bias = -0.00028;
   key.shadow.normalBias = 0.035;
   key.shadow.radius = 2.4;
@@ -1572,7 +1581,7 @@ function buildScene(renderer, canvas, attempt) {
         key.shadow.map.dispose();
         key.shadow.map = null;
       }
-      key.shadow.mapSize.set(high ? 2048 : 1024, high ? 2048 : 1024);
+      key.shadow.mapSize.set(high ? 2048 : VR_IOS ? 512 : 1024, high ? 2048 : VR_IOS ? 512 : 1024);
       bloom.enabled = high && useComposer;
       bloom.strength = high ? 0.22 : 0.05;
       stars.material.size = high ? 0.35 : 0.22;
@@ -1581,6 +1590,12 @@ function buildScene(renderer, canvas, attempt) {
     },
     getQuality() {
       return quality;
+    },
+    releaseShadowMapForSuspend() {
+      if (key && key.shadow && key.shadow.map) {
+        key.shadow.map.dispose();
+        key.shadow.map = null;
+      }
     },
     setCameraMode(mode) {
       cameraMode = mode === "bird" || mode === "cockpit" || mode === "interior" || mode === "chase" ? mode : "cockpit";

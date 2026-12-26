@@ -7,6 +7,31 @@ const TEX = "./textures/";
 const MODELS = "./assets/models/";
 
 import { ORBIT_LAYOUTS } from "./orbit-layouts.js";
+
+function vrIsAppleTouchPlanets() {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  if (/iPhone|iPad|iPod/i.test(ua)) return true;
+  return navigator.platform === "MacIntel" && (navigator.maxTouchPoints || 0) > 1;
+}
+const vrAppleTouchPlanets = vrIsAppleTouchPlanets();
+function vrDownscalePlanetTex(tex, maxSide) {
+  const img = tex && tex.image;
+  if (!img) return;
+  const w = img.width || img.naturalWidth || 0;
+  const h = img.height || img.naturalHeight || 0;
+  if (!w || !h || Math.max(w, h) <= maxSide) return;
+  const k = maxSide / Math.max(w, h);
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(w * k));
+  c.height = Math.max(1, Math.round(h * k));
+  const g = c.getContext("2d");
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = "high";
+  g.drawImage(img, 0, 0, c.width, c.height);
+  tex.image = c;
+  tex.needsUpdate = true;
+}
 export { ORBIT_LAYOUTS };
 
 function sphere(radius, segs = 128) {
@@ -117,7 +142,10 @@ export function createPlanetField(scene, maxAnisotropy = 16, renderer = null) {
   placeholderTex.needsUpdate = true;
 
   function loadTex(file, srgb = true) {
-    const tex = loader.load(TEX + file);
+    const tex = loader.load(TEX + file, (t) => {
+      // iOS/iPadOS: planet JPGs (e.g. 3840x1920 Earth + clouds) are downscaled to <=1024 px before GPU upload.
+      if (vrAppleTouchPlanets) vrDownscalePlanetTex(t, 1024);
+    });
     tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     tex.anisotropy = aniso;
     tex.wrapS = THREE.RepeatWrapping;
