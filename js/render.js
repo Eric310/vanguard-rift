@@ -1267,6 +1267,81 @@ function buildScene(renderer, canvas, attempt) {
     }
   }
 
+
+
+  // --- EVA ground contact -------------------------------------------------
+  // Plants articulated EVA figures so the lowest sole vertex rests on the
+  // highest rendered surface under the feet (terrain mesh raycast + landing pad),
+  // correcting model pivot offsets, walk-cycle hip bob / knee bend and slopes.
+  const evaGroundRay = new THREE.Raycaster();
+  const evaGroundVec = new THREE.Vector3();
+  const evaGroundDown = new THREE.Vector3(0, -1, 0);
+  function evaSurfaceMeshes() {
+    const list = [];
+    reconRoot.updateMatrixWorld(true);
+    evaRoot.updateMatrixWorld(true);
+    reconRoot.traverse((o) => {
+      if (o.isMesh && o.geometry && o.geometry.type === "PlaneGeometry" && o.visible) list.push(o);
+    });
+    evaRoot.traverse((o) => {
+      if (o.isMesh && o.visible && /^landing-pad/.test(o.name || "")) list.push(o);
+    });
+    return list;
+  }
+  function evaSurfaceY(meshes, x, z, fallback) {
+    evaGroundRay.set(evaGroundVec.set(x, 60, z), evaGroundDown);
+    evaGroundRay.far = 140;
+    const hits = evaGroundRay.intersectObjects(meshes, false);
+    return hits.length ? hits[0].point.y : fallback;
+  }
+  function lowestSoleY(mesh) {
+    let minY = Infinity;
+    const feet = ["Foot_L", "Foot_R"].map((n) => mesh.getObjectByName(n)).filter(Boolean);
+    const roots = feet.length ? feet : [mesh];
+    for (const r of roots) {
+      r.traverse((o) => {
+        if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+        const pos = o.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          evaGroundVec.fromBufferAttribute(pos, i);
+          if (o.isSkinnedMesh && o.applyBoneTransform) o.applyBoneTransform(i, evaGroundVec);
+          evaGroundVec.applyMatrix4(o.matrixWorld);
+          if (evaGroundVec.y < minY) minY = evaGroundVec.y;
+        }
+      });
+    }
+    return minY;
+  }
+  function plantEvaOnGround(mesh, meshes, fallbackGround, airborne = 0) {
+    if (!mesh) return null;
+    mesh.updateMatrixWorld(true);
+    const pts = [];
+    for (const n of ["Foot_L", "Foot_R"]) {
+      const f = mesh.getObjectByName(n);
+      if (f) {
+        const wp = new THREE.Vector3();
+        f.getWorldPosition(wp);
+        pts.push([wp.x, wp.z]);
+      }
+    }
+    const wp = new THREE.Vector3();
+    mesh.getWorldPosition(wp);
+    pts.push([wp.x, wp.z]);
+    let ground = -Infinity;
+    for (const [x, z] of pts) {
+      const y = evaSurfaceY(meshes, x, z, fallbackGround);
+      if (y > ground) ground = y;
+    }
+    if (!Number.isFinite(ground)) ground = fallbackGround;
+    const sole = lowestSoleY(mesh);
+    if (!Number.isFinite(sole)) return null;
+    const want = ground + 0.008 + Math.max(0, airborne);
+    mesh.position.y += want - sole;
+    mesh.updateMatrixWorld(true);
+    mesh.userData.groundContact = { soleY: sole, groundY: ground, shift: want - sole };
+    return mesh.userData.groundContact;
+  }
+
   function burst(x, y, z, size) {
     const group = new THREE.Group();
     group.position.set(x, y, z);
@@ -1288,6 +1363,41 @@ function buildScene(renderer, canvas, attempt) {
     bursts.push({ group, life: 1.15 + size * 0.25, max: 1.15 + size * 0.25 });
   }
 
+
+  const ringFlashes = [];
+  function ringBonusFlash(x, y, z, r) {
+    const group = new THREE.Group();
+    group.position.set(x, y, z);
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(r, 0.42, 10, 48),
+      new THREE.MeshBasicMaterial({ color: 0x9ffcff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    const halo = new THREE.Mesh(
+      new THREE.CircleGeometry(r * 0.96, 40),
+      new THREE.MeshBasicMaterial({ color: 0x5cf0ff, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    );
+    group.add(ring);
+    group.add(halo);
+    scene.add(group);
+    ringFlashes.push({ group, life: 0.7, max: 0.7 });
+    burst(x, y, z, 1.2);
+  }
+  function stepRingFlashes(dt) {
+    for (let i = ringFlashes.length - 1; i >= 0; i--) {
+      const f = ringFlashes[i];
+      f.life -= dt;
+      const t = Math.max(0, f.life / f.max);
+      const grow = 1 + (1 - t) * 0.35;
+      f.group.scale.setScalar(grow);
+      for (const c of f.group.children) c.material.opacity = (c.geometry.type === "CircleGeometry" ? 0.32 : 0.95) * t;
+      if (f.life <= 0) {
+        scene.remove(f.group);
+        for (const c of f.group.children) { c.geometry.dispose(); c.material.dispose(); }
+        ringFlashes.splice(i, 1);
+      }
+    }
+  }
+
   function handleEvents(events, audio) {
     if (!events) return;
     for (const ev of events) {
@@ -1296,6 +1406,10 @@ function buildScene(renderer, canvas, attempt) {
         burst(ev.x || 0, ev.y || 0, ev.z || 0, ev.size || 1);
         if (audio) audio.explosion(ev.size || 1);
       } else if (ev.kind === "spark") burst(ev.x || 0, ev.y || 0, ev.z || 0, 0.4);
+      else if (ev.kind === "ring") {
+        ringBonusFlash(ev.x || 0, ev.y || 0, ev.z || 0, ev.r || 8);
+        if (audio && audio.ring) audio.ring();
+      }
       else if (ev.kind === "power" && audio) audio.power();
       else if (ev.kind === "shield" && audio) audio.shield();
       else if (ev.kind === "hurt" && audio) audio.hurt();
@@ -1746,8 +1860,14 @@ function buildScene(renderer, canvas, attempt) {
         },
         (mesh, h) => {
           mesh.position.set(h.x, h.y, h.z);
-          mesh.rotation.x = h.spin;
-          mesh.rotation.y = h.spin * 0.7;
+          if (h.kind === "gate") {
+            // Gate rings always face the pilot straight-on down the Z flight path,
+            // gently spinning around their rim (never tumbling sideways like asteroids).
+            mesh.rotation.set(0, 0, h.spin * 0.5);
+          } else {
+            mesh.rotation.x = h.spin;
+            mesh.rotation.y = h.spin * 0.7;
+          }
           if (mesh.userData.boulder) mesh.scale.setScalar(Math.max(0.7, h.r * 0.62));
         }
       );
@@ -2179,7 +2299,7 @@ function buildScene(renderer, canvas, attempt) {
       const activePortal = (state.phase === "stage" || state.phase === "briefing") ? (state.wormhole || WORMHOLE_PORTALS[state.sector] || null) : null;
       updateWormholePortal(wormholePortal, activePortal, time, camera.position);
       updateRouteRibbon(state, me, routeStops, time);
-      stepBursts(dt);
+      stepBursts(dt); stepRingFlashes(dt);
       updateLabels(state, localId);
       present();
     },
@@ -2327,7 +2447,7 @@ function buildScene(renderer, canvas, attempt) {
         camera.updateProjectionMatrix();
         aimSun(new THREE.Vector3(0, 0.4, z + 8), 22, 18);
       }
-      stepBursts(dt || 0.016);
+      stepBursts(dt || 0.016); stepRingFlashes(dt || 0.016);
       present();
     },
     drawRecon(state, localId, time, dt) {
@@ -2443,7 +2563,7 @@ function buildScene(renderer, canvas, attempt) {
       }
       stars.visible = false;
       stars.position.z = z;
-      stepBursts(dt || 0.016);
+      stepBursts(dt || 0.016); stepRingFlashes(dt || 0.016);
       present();
     },
     drawEva(state, localId, time, dt) {
@@ -2586,6 +2706,12 @@ function buildScene(renderer, canvas, attempt) {
         }
       }
 
+      const groundMeshes = evaSurfaceMeshes();
+      for (const p of state.players || []) {
+        if (!p.onFoot) continue;
+        const cm = evaCrew.get(p.id);
+        if (cm) plantEvaOnGround(cm, groundMeshes, landingHeight(worldId, p.x, p.z - parkZ), p.grounded === false ? (p.y || 0) : 0);
+      }
       const robotLive = new Set();
       const robotPos = [];
       for (const robot of state.robots || []) {
@@ -2611,7 +2737,8 @@ function buildScene(renderer, canvas, attempt) {
         };
         if (mesh.userData.pass2) updatePass2Robot(mesh, time + robot.id * 0.37, pose);
         else updateArticulatedRig(mesh, time + robot.id, pose);
-        robotPos.push({ id: robot.id, x: robot.x, y: ground, z: robot.z, moving: !!robot.moving, scanning: !!robot.scanning });
+        const contact = plantEvaOnGround(mesh, groundMeshes, ground, 0);
+        robotPos.push({ id: robot.id, x: robot.x, y: mesh.position.y, z: robot.z, moving: !!robot.moving, scanning: !!robot.scanning, soleY: contact ? contact.soleY : null, groundY: contact ? contact.groundY : null });
       }
       for (const [id, mesh] of evaRobots) {
         if (!robotLive.has(id)) {
@@ -2699,7 +2826,7 @@ function buildScene(renderer, canvas, attempt) {
           evaPuffs.splice(i, 1);
         }
       }
-      stepBursts(dt || 0.016);
+      stepBursts(dt || 0.016); stepRingFlashes(dt || 0.016);
       present();
     },
     drawSkim(state, localId, time) {

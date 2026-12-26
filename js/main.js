@@ -1193,6 +1193,18 @@ function updateHud(state, id) {
   if (state.charging) route.textContent += "  ·  COLLECTOR CHARGE";
   dockBtn.textContent = state.galaxy === "andromeda" ? "DOCK LUMEN" : state.galaxy === "whirlpool" ? "DOCK TIDEHAVEN" : state.galaxy === "sombrero" ? "DOCK HALO" : (state.sector === "mars" || state.sector === "jupiter") ? "DOCK ARCADIA" : "DOCK HAVEN";
   document.getElementById("hud-banner").textContent = state.banner || (state.over ? (state.victory ? "SURVEY COMPLETE" : "VANGUARD LOST") : "");
+  {
+    const bannerEl = document.getElementById("hud-banner");
+    const ringBonus = /RING BONUS/.test(bannerEl.textContent || "");
+    bannerEl.classList.toggle("ring-bonus", ringBonus);
+    let flashEl = document.getElementById("ring-flash");
+    if (!flashEl && ringBonus) {
+      flashEl = document.createElement("div");
+      flashEl.id = "ring-flash";
+      (document.getElementById("hud") || document.body).appendChild(flashEl);
+    }
+    if (flashEl) flashEl.style.opacity = ringBonus ? String(Math.min(1, state.ringFlash || 0) * 0.55) : "0";
+  }
   const eff = document.getElementById("hud-efficiency");
   if (eff) eff.textContent = `EFFICIENCY ${Math.round(state.efficiency == null ? 100 : state.efficiency)} · UPKEEP ${(state.upkeep || 0).toFixed(2)} · WEAR ${Math.round(state.wear || 0)}`;
   const clock = document.getElementById("hud-clock");
@@ -1401,6 +1413,12 @@ function returnToTitle() {
 }
 
 const HOME_MISSIONS = [
+  {
+    id: "assassin-ambush-mars",
+    title: "Assassin Ambush — Mars (FREE)",
+    blurb: "Free mission: descend from Mars orbit onto the Earth-built Jezero colony and defend it from Stanley's assassin aliens in 0.38 g Martian gravity.",
+    kind: "mars-ambush",
+  },
   ...STAGES.map((stage) => ({
     id: `stage-${stage.id}`,
     title: stage.name,
@@ -1459,6 +1477,10 @@ function renderHomeMissions() {
 function launchHomeMission(mission) {
   audio.unlock();
   audio.ui();
+  if (mission && mission.kind === "mars-ambush") {
+    launchMarsAmbush();
+    return;
+  }
   disarmWeapons();
   activeLaunchId = mission && mission.id || "";
   if (mission.kind === "stage") {
@@ -2667,3 +2689,65 @@ if (typeof window !== "undefined") {
 
 import { initEdgeHud } from "./edgehud.js";
 initEdgeHud();
+
+
+// ---------------------------------------------------------------------------
+// Free mission: "Assassin Ambush — Mars" (standalone Three.js mission module)
+// Loaded on demand so the main game bundle stays unchanged until it is launched.
+// ---------------------------------------------------------------------------
+let marsAmbushMission = null;
+let marsAmbushLoading = false;
+async function launchMarsAmbush() {
+  if (marsAmbushMission || marsAmbushLoading) return;
+  marsAmbushLoading = true;
+  const root = document.getElementById("mars-ambush-root");
+  try {
+    audio.unlock();
+  } catch {}
+  root.classList.remove("hidden");
+  root.innerHTML = '<div class="mars-ambush-loading">LOADING ASSASSIN AMBUSH — MARS…</div>';
+  document.body.classList.add("mars-ambush-active");
+  try {
+    const mod = await import("./mars_ambush.js");
+    root.innerHTML = "";
+    marsAmbushMission = await mod.createMarsAmbushMission({
+      container: root,
+      assetBase: (() => {
+        // Resolve against the site folder so it works at / locally and at /vanguard-rift/ on GitHub Pages
+        const u = new URL(document.baseURI);
+        const dir = u.pathname.endsWith("/") ? u.pathname : u.pathname.replace(/[^/]*$/, "");
+        return u.origin + dir + "assets/";
+      })(),
+      showMenu: false,
+      onExit: () => exitMarsAmbush(),
+    });
+    window.__marsAmbush = marsAmbushMission;
+  } catch (err) {
+    console.error("Assassin Ambush — Mars failed to start", err);
+    root.innerHTML = '<div class="mars-ambush-loading">Could not load Assassin Ambush — Mars.<br><button type="button" id="mars-ambush-fail-back">Return to Vanguard Rift</button></div>';
+    const b = document.getElementById("mars-ambush-fail-back");
+    if (b) b.addEventListener("click", () => exitMarsAmbush());
+  } finally {
+    marsAmbushLoading = false;
+  }
+}
+function exitMarsAmbush() {
+  const root = document.getElementById("mars-ambush-root");
+  if (marsAmbushMission) {
+    try { marsAmbushMission.dispose(); } catch (err) { console.warn(err); }
+  }
+  marsAmbushMission = null;
+  window.__marsAmbush = null;
+  if (root) {
+    root.innerHTML = "";
+    root.classList.add("hidden");
+  }
+  document.body.classList.remove("mars-ambush-active");
+  mode = "title";
+  show("title");
+}
+{
+  const btn = document.getElementById("btn-mars-ambush");
+  if (btn) btn.addEventListener("click", () => { audio.ui(); launchMarsAmbush(); });
+}
+window.__launchMarsAmbush = launchMarsAmbush;

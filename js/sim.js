@@ -2514,13 +2514,27 @@ function updateHazards(world, dt) {
         }
       }
     } else if (h.kind === "gate" && !h.hit) {
+      // Wide Z window (plus plane-crossing test) so fast / boosting ships never skip the ring between ticks.
+      // In stage / free-orbit flight the ship moves in p.z while world.z stays fixed, so measure the
+      // ring plane against the ship itself (same convention as asteroid collisions above).
       for (const p of livingPlayers(world)) {
-        if (Math.abs(h.z - world.z) < 1.4) {
+        const pz = p.z != null ? p.z : world.z;
+        const dzNow = h.z - pz;
+        const prevDz = h.prevDzBy ? h.prevDzBy[p.id] : undefined;
+        const crossed = prevDz != null && ((prevDz > 0 && dzNow <= 0) || (prevDz < 0 && dzNow >= 0));
+        if (!h.prevDzBy) h.prevDzBy = {};
+        h.prevDzBy[p.id] = dzNow;
+        if (Math.abs(dzNow) < 2.8 || crossed) {
           const radial = Math.hypot(p.x - h.x, p.y - h.y);
-          if (radial > h.r - 0.8 && radial < h.r + 1.3) hurtPlayer(world, p, 16);
-          else if (radial <= h.r - 0.8) {
+          if (radial > h.r - 0.5 && radial < h.r + 1.3) hurtPlayer(world, p, 16);
+          else if (radial <= h.r - 0.5) {
             h.hit = true;
+            h.scored = true;
             addScore(world, p, 40);
+            world.banner = "+40 RING BONUS";
+            world.bannerTimer = 1.8;
+            world.ringFlash = 1;
+            pushEvent(world, { kind: "ring", x: h.x, y: h.y, z: h.z, r: h.r, id: p.id });
           }
         }
       }
@@ -2676,6 +2690,7 @@ function director(world, dt) {
   if (world.over) return;
   if (world.discoveryTimer > 0) world.discoveryTimer -= dt;
   if (world.bannerTimer > 0) world.bannerTimer -= dt;
+  if (world.ringFlash > 0) world.ringFlash = Math.max(0, world.ringFlash - dt * 1.6);
   world.shake = Math.max(0, world.shake - dt * 1.5);
 
   if (world.scenario) {
@@ -3045,6 +3060,7 @@ export function snapshot(world) {
     waveName: world.waveName,
     phase: world.phase,
     banner: world.bannerTimer > 0 ? world.banner : "",
+    ringFlash: world.ringFlash || 0,
     sharedLives: world.sharedLives,
     score: world.score,
     shake: world.shake,
