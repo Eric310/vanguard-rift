@@ -323,8 +323,15 @@ export async function createMarsAmbushMission(opts = {}) {
   // geodesic habitat domes
   function makeDome(radius, x, z, tint = 0xbfe6ff) {
     const g = new THREE.Group();
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(radius + 0.5, radius + 0.9, 1.0, 32), matHullDark);
+    // Base ring wall with a gap on +Z where the airlock vestibule doorway leads inside (theta 0 = +Z).
+    const gapHalf = Math.asin(Math.min(0.9, 1.45 / radius));
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(radius + 0.5, radius + 0.9, 1.0, 40, 1, true, gapHalf, Math.PI * 2 - 2 * gapHalf), trackMat(new THREE.MeshStandardMaterial({ color: 0x6d6f74, roughness: 0.5, metalness: 0.6, side: THREE.DoubleSide })));
     base.position.y = 0.5; g.add(base);
+    for (const sg of [-1, 1]) {
+      const th = sg * gapHalf;
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.0, 0.5), matHullDark);
+      cap.position.set(Math.sin(th) * (radius + 0.7), 0.5, Math.cos(th) * (radius + 0.7)); cap.rotation.y = th; g.add(cap);
+    }
     const shellMat = trackMat(new THREE.MeshPhysicalMaterial({ color: tint, transparent: true, opacity: 0.26, roughness: 0.08, metalness: 0.0, side: THREE.DoubleSide, depthWrite: false }));
     const shell = new THREE.Mesh(new THREE.SphereGeometry(radius, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), shellMat);
     shell.position.y = 1.0; shell.renderOrder = 3; g.add(shell);
@@ -334,17 +341,14 @@ export async function createMarsAmbushMission(opts = {}) {
     const inner = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.55, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), trackMat(new THREE.MeshBasicMaterial({ color: 0xffb866, transparent: true, opacity: 0.55 })));
     inner.position.y = 1.0; g.add(inner);
     const floorGlow = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.92, 32), trackMat(new THREE.MeshBasicMaterial({ color: 0xffc27a, transparent: true, opacity: 0.6 })));
-    floorGlow.rotation.x = -Math.PI / 2; floorGlow.position.y = 1.02; g.add(floorGlow);
+    floorGlow.rotation.x = -Math.PI / 2; floorGlow.position.y = 0.17; g.add(floorGlow); // flush with terrain (group sunk 0.15)
     for (let i = 0; i < 5; i++) {
       const a = i * 1.3, rr = radius * 0.55;
       const box = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.18, radius * 0.22, radius * 0.18), matHullDark);
-      box.position.set(Math.cos(a) * rr, 1.0 + radius * 0.11, Math.sin(a) * rr); g.add(box);
+      box.position.set(Math.cos(a) * rr, 0.15 + radius * 0.11, Math.sin(a) * rr); g.add(box);
     }
     const lamp = new THREE.PointLight(0xffb060, 18, radius * 6, 1.6); lamp.position.y = radius * 0.5; g.add(lamp);
-    const lock = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.6, 2.2), matHull);
-    lock.position.set(0, 1.3, radius + 0.8); g.add(lock);
-    const lockDoor = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.0), matCyan);
-    lockDoor.position.set(0, 1.2, radius + 1.92); g.add(lockDoor);
+    // (solid airlock block removed: the hydroponics vestibule below is now a hollow, walk-through airlock)
     placeOnGround(g, x, z, 0.15);
     return g;
   }
@@ -356,8 +360,34 @@ export async function createMarsAmbushMission(opts = {}) {
   function makeModule(x, z, len, rotY, floors = 1) {
     const g = new THREE.Group();
     const w = 5.2, h = 3.4 * floors;
-    const box = new THREE.Mesh(new THREE.BoxGeometry(len, h, w), matHull);
-    box.position.y = h / 2 + 0.6; g.add(box);
+    // Hollow habitat shell: four walls with a real doorway gap (DOOR_W wide, DOOR_H tall) on the local +Z face,
+    // so the player can walk inside through the airlock. Floor sits flush with the terrain (group sunk 0.10).
+    const T = 0.18, DOOR_W = 2.6, DOOR_H = 2.8, y0 = 0.08;
+    const wall = (sx, sy, sz, px, py, pz) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), matHull); m.position.set(px, py, pz); g.add(m); return m; };
+    wall(len, h, T, 0, y0 + h / 2, -w / 2 + T / 2);                       // back wall
+    wall(T, h, w, -len / 2 + T / 2, y0 + h / 2, 0);                        // left wall
+    wall(T, h, w, len / 2 - T / 2, y0 + h / 2, 0);                         // right wall
+    const sideLen = (len - DOOR_W) / 2;
+    wall(sideLen, h, T, -(DOOR_W / 2 + sideLen / 2), y0 + h / 2, w / 2 - T / 2); // front wall, left of door
+    wall(sideLen, h, T, (DOOR_W / 2 + sideLen / 2), y0 + h / 2, w / 2 - T / 2);  // front wall, right of door
+    wall(DOOR_W, h - DOOR_H, T, 0, y0 + DOOR_H + (h - DOOR_H) / 2, w / 2 - T / 2); // lintel over the door
+    const ceil = new THREE.Mesh(new THREE.BoxGeometry(len - 2 * T, 0.08, w - 2 * T), matHullDark);
+    ceil.position.y = y0 + h - 0.04; g.add(ceil);
+    const ifloor = new THREE.Mesh(new THREE.BoxGeometry(len - 2 * T, 0.03, w - 2 * T), trackMat(new THREE.MeshStandardMaterial({ color: 0x5b5f66, roughness: 0.7, metalness: 0.4 })));
+    ifloor.position.y = 0.105; ifloor.receiveShadow = true; g.add(ifloor);
+    for (let i = 0; i < Math.floor(len / 4); i++) {
+      const cx = -len / 2 + 2.0 + i * 4.0;
+      if (Math.abs(cx) < 1.6) continue;
+      const bunk = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.45, 0.9), matOrange); bunk.position.set(cx, 0.35, -w / 2 + T + 0.5); g.add(bunk);
+      const bunk2 = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.12, 0.9), matHullDark); bunk2.position.set(cx, 1.35, -w / 2 + T + 0.5); g.add(bunk2);
+    }
+    const consoleM = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.0, 0.6), matHullDark); consoleM.position.set(len / 2 - T - 0.4, 0.62, 0.6); g.add(consoleM);
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.6), matCyan); screen.position.set(len / 2 - T - 0.72, 1.35, 0.6); screen.rotation.y = -Math.PI / 2; g.add(screen);
+    for (const sx of [-len * 0.25, len * 0.25]) {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(len * 0.32, 0.05, 0.18), trackMat(new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff2d8, emissiveIntensity: 2.4 })));
+      strip.position.set(sx, y0 + h - 0.12, 0); g.add(strip);
+    }
+    const inLight = new THREE.PointLight(0xffe2b8, 14, Math.max(len, 8) * 1.3, 1.5); inLight.position.set(0, y0 + h - 0.5, 0); g.add(inLight);
     const roof = new THREE.Mesh(new THREE.CylinderGeometry(w / 2, w / 2, len, 20, 1, false, 0, Math.PI), matHull);
     roof.rotation.z = Math.PI / 2; roof.position.y = h + 0.6; g.add(roof);
     for (const sx of [-len / 2 + 0.8, len / 2 - 0.8]) for (const sz of [-w / 2 + 0.5, w / 2 - 0.5]) {
@@ -368,12 +398,18 @@ export async function createMarsAmbushMission(opts = {}) {
       const wx = -len / 2 + (i + 0.5) * (len / nWin);
       for (const sz of [-w / 2 - 0.03, w / 2 + 0.03]) {
         const win = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.9), matWindow);
+        if (sz > 0 && f === 0 && Math.abs(wx) < 2.2) continue; // doorway
         win.position.set(wx, 2.5 + f * 3.4, sz);
         win.rotation.y = sz > 0 ? 0 : Math.PI; g.add(win);
       }
     }
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(len + 0.05, 0.35, w + 0.05), matOrange);
-    stripe.position.y = 0.95; g.add(stripe);
+    {
+      const st = (sx, sz, px, pz) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.35, sz), matOrange); m.position.set(px, 0.95, pz); g.add(m); };
+      st(len + 0.05, 0.06, 0, -w / 2 - 0.02);
+      st(0.06, w + 0.05, -len / 2 - 0.02, 0); st(0.06, w + 0.05, len / 2 + 0.02, 0);
+      const sl = (len - 2.6) / 2;
+      st(sl, 0.06, -(1.3 + sl / 2), w / 2 + 0.02); st(sl, 0.06, 1.3 + sl / 2, w / 2 + 0.02);
+    }
     const beacon = new THREE.Mesh(new THREE.BoxGeometry(len * 0.9, 0.08, 0.08), matCyan);
     beacon.position.set(0, h + 0.62, w / 2 + 0.02); g.add(beacon);
     const top = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), matBeacon);
@@ -616,19 +652,66 @@ export async function createMarsAmbushMission(opts = {}) {
     const mull = new THREE.Mesh(new THREE.BoxGeometry(0.05, hh, 0.04), matFrame);
     mull.position.copy(glass.position); mull.rotation.y = rotY; parent.add(mull);
   }
-  function addAirlock(parent, x, y, z, rotY) {
-    const door = new THREE.Mesh(new THREE.BoxGeometry(1.7, 2.3, 0.18), matSteel);
-    door.position.set(x, y, z); door.rotation.y = rotY; parent.add(door);
-    const ribN = 5;
-    for (let i = 0; i < ribN; i++) {
-      const rib = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.08, 0.08), matHullDark);
-      const oy = -0.8 + i * 0.38;
-      rib.position.set(x + Math.sin(rotY) * 0.12, y + oy, z + Math.cos(rotY) * 0.12);
-      rib.rotation.y = rotY; parent.add(rib);
+  // Walk-through airlocks: heavy frame, lit threshold, cyan status lights and two auto-sliding door panels
+  // that glide open when the player or an assassin comes within 4.5 m. (x, y, z) = centre of the threshold at floor level.
+  const airlocks = [];
+  const DOOR_OPEN_W = 2.5, DOOR_OPEN_H = 2.75;
+  function addAirlock(parent, x, y, z, rotY, kind = 'module') {
+    const g = new THREE.Group();
+    g.position.set(x, y, z); g.rotation.y = rotY;
+    parent.add(g);
+    const W = DOOR_OPEN_W, H = DOOR_OPEN_H;
+    // frame: two jambs + header
+    for (const sx of [-1, 1]) {
+      const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.26, H + 0.26, 0.42), matFrame);
+      jamb.position.set(sx * (W / 2 + 0.13), (H + 0.26) / 2, 0.08); g.add(jamb);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.06, H - 0.1, 0.04), matCyan);
+      strip.position.set(sx * (W / 2 + 0.13), H / 2, 0.3); g.add(strip);
     }
-    const haz = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.28), matHazard);
-    haz.position.set(x + Math.sin(rotY) * 0.14, y - 1.25, z + Math.cos(rotY) * 0.14);
-    haz.rotation.y = rotY; parent.add(haz);
+    const header = new THREE.Mesh(new THREE.BoxGeometry(W + 0.52, 0.3, 0.46), matFrame);
+    header.position.set(0, H + 0.15, 0.08); g.add(header);
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.06), matAmber);
+    lamp.position.set(0, H + 0.15, 0.32); g.add(lamp);
+    // lit threshold plate on the ground
+    const thresh = new THREE.Mesh(new THREE.BoxGeometry(W + 0.3, 0.04, 1.1), matHazard);
+    thresh.position.set(0, 0.025, 0.25); g.add(thresh);
+    const threshGlow = new THREE.Mesh(new THREE.BoxGeometry(W, 0.045, 0.08), matCyan);
+    threshGlow.position.set(0, 0.03, 0.72); g.add(threshGlow);
+    // sliding door panels (slide sideways into pockets behind the frame)
+    const panels = [];
+    for (const sx of [-1, 1]) {
+      const panel = new THREE.Group();
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(W / 2 + 0.04, H - 0.04, 0.1), matSteel);
+      slab.position.y = (H - 0.04) / 2; panel.add(slab);
+      for (let i = 0; i < 5; i++) {
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(W / 2 - 0.12, 0.07, 0.05), matHullDark);
+        rib.position.set(0, 0.35 + i * 0.5, 0.07); panel.add(rib);
+      }
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(0.05, H - 0.1, 0.03), matCyan);
+      edge.position.set(-sx * (W / 4 - 0.02), H / 2, 0.065); panel.add(edge);
+      panel.position.set(sx * W / 4, 0, 0.12);
+      g.add(panel);
+      panels.push({ panel, sx, closedX: sx * W / 4 });
+    }
+    for (const sx of [-1, 1]) { // panel pockets
+      const pocket = new THREE.Mesh(new THREE.BoxGeometry(W / 2 + 0.1, H + 0.1, 0.2), matHullDark);
+      pocket.position.set(sx * (W * 0.75 + 0.1), (H + 0.1) / 2, 0.1); g.add(pocket);
+    }
+    const porch = new THREE.PointLight(0x9fe8ff, 4, 6, 1.6); porch.position.set(0, H - 0.2, 1.0); g.add(porch);
+    airlocks.push({ g, panels, open: 0, kind });
+    return g;
+  }
+  function updateAirlocks(dt) {
+    for (const d of airlocks) {
+      d.g.updateMatrixWorld(true);
+      const wp = new THREE.Vector3(); d.g.getWorldPosition(wp);
+      let near = Math.hypot(player.pos.x - wp.x, player.pos.z - wp.z) < 4.5;
+      if (!near) for (const a of aliens) { if (!a.dead && Math.hypot(a.pos.x - wp.x, a.pos.z - wp.z) < 4.0) { near = true; break; } }
+      const target = near ? 1 : 0;
+      d.open += (target - d.open) * Math.min(1, dt * 5.0);
+      if (Math.abs(target - d.open) < 0.005) d.open = target;
+      for (const p of d.panels) p.panel.position.x = p.closedX + p.sx * d.open * (DOOR_OPEN_W / 2 + 0.02);
+    }
   }
 
   // retrofit frames, airlocks and signs onto existing modules by adding world-space detail groups
@@ -638,9 +721,9 @@ export async function createMarsAmbushMission(opts = {}) {
     const nWin = Math.max(2, Math.floor(len / 2.2));
     for (let f = 0; f < floors; f++) for (let i = 0; i < nWin; i++) {
       const wx = -len / 2 + (i + 0.5) * (len / nWin);
-      for (const sz of [-1, 1]) addFramedWindow(g, wx, 2.5 + f * 3.4, sz * (w / 2 + 0.06), sz > 0 ? 0 : Math.PI, 1.25, 0.95);
+      for (const sz of [-1, 1]) { if (sz > 0 && f === 0 && Math.abs(wx) < 2.2) continue; addFramedWindow(g, wx, 2.5 + f * 3.4, sz * (w / 2 + 0.06), sz > 0 ? 0 : Math.PI, 1.25, 0.95); }
     }
-    addAirlock(g, 0, 1.7, w / 2 + 0.12, 0);
+    addAirlock(g, 0, 0.1, w / 2 + 0.02, 0, 'module');
     addSign(g, label, 'JEZERO BASE', 0, h + 0.15, w / 2 + 0.18, 0, Math.min(4.2, len * 0.42), 0.9);
     // rooftop HVAC + radiator
     const hvac = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.7, 1.2), matSteel);
@@ -668,16 +751,32 @@ export async function createMarsAmbushMission(opts = {}) {
       const rz = (row - 1) * radius * 0.28;
       for (let lvl = 0; lvl < 3; lvl++) {
         const rack = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.95, 0.08, 0.55), matHullDark);
-        rack.position.set(0, 1.25 + lvl * 0.55, rz); g.add(rack);
+        rack.position.set(0, 0.42 + lvl * 0.55, rz); g.add(rack);
         const plants = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.88, 0.28, 0.42), matPlant);
-        plants.position.set(0, 1.44 + lvl * 0.55, rz); g.add(plants);
+        plants.position.set(0, 0.61 + lvl * 0.55, rz); g.add(plants);
         const grow = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.9, 0.05, 0.12), matGrow);
-        grow.position.set(0, 1.68 + lvl * 0.55, rz); g.add(grow);
+        grow.position.set(0, 0.85 + lvl * 0.55, rz); g.add(grow);
       }
     }
-    const vestibule = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.8, 2.6), matHull);
-    vestibule.position.set(0, 1.5, radius + 1.0); g.add(vestibule);
-    addAirlock(g, 0, 1.45, radius + 2.35, 0);
+    // Hollow airlock vestibule: side walls, roof, back wall with a passage into the dome, front wall with doorway.
+    {
+      const VW = 3.0, VH = 3.0, VD = 3.0, vz = radius + 1.0, vt = 0.16, fy = 0.15;
+      const vw = (sx, sy, sz, px, py, pz) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), matHull); m.position.set(px, py, pz); g.add(m); };
+      vw(vt, VH, VD, -VW / 2 + vt / 2, fy + VH / 2, vz);
+      vw(vt, VH, VD, VW / 2 - vt / 2, fy + VH / 2, vz);
+      vw(VW, 0.16, VD, 0, fy + VH, vz);
+      const dw = 2.3, dh = 2.65, sw = (VW - dw) / 2;
+      for (const face of [-1, 1]) {
+        const fz = vz + face * (VD / 2 - vt / 2);
+        vw(sw, VH, vt, -(dw / 2 + sw / 2), fy + VH / 2, fz);
+        vw(sw, VH, vt, (dw / 2 + sw / 2), fy + VH / 2, fz);
+        vw(dw, VH - dh, vt, 0, fy + dh + (VH - dh) / 2, fz);
+      }
+      const vf = new THREE.Mesh(new THREE.BoxGeometry(VW - 2 * vt, 0.03, VD), trackMat(new THREE.MeshStandardMaterial({ color: 0x5b5f66, roughness: 0.7, metalness: 0.4 })));
+      vf.position.set(0, fy + 0.012, vz); g.add(vf);
+      const vl = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, VD * 0.6), matCyan); vl.position.set(0, fy + VH - 0.12, vz); g.add(vl);
+    }
+    addAirlock(g, 0, 0.15, radius + 2.5, 0, 'dome');
     addSign(g, 'JEZERO BASE', 'BIO-DOME', 0, 3.15, radius + 2.4, 0, 2.6, 0.7);
     // extra structural ribs
     const ribMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xd5dde3, roughness: 0.35, metalness: 0.75 }));
@@ -702,8 +801,27 @@ export async function createMarsAmbushMission(opts = {}) {
   // Command & Flight Control Tower
   {
     const g = new THREE.Group();
-    const shaft = new THREE.Mesh(new THREE.BoxGeometry(6.2, 14.5, 6.2), matHull);
-    shaft.position.y = 7.4; g.add(shaft);
+    {
+      // Ground floor is hollow with a doorway on +Z; the upper shaft stays solid above the ceiling.
+      const S = 6.2, T = 0.2, GH = 3.3, y0 = 0.08, dw = 2.6, dh = 2.8;
+      const cw = (sx, sy, sz, px, py, pz) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), matHull); m.position.set(px, py, pz); g.add(m); };
+      cw(S, GH, T, 0, y0 + GH / 2, -S / 2 + T / 2);
+      cw(T, GH, S, -S / 2 + T / 2, y0 + GH / 2, 0);
+      cw(T, GH, S, S / 2 - T / 2, y0 + GH / 2, 0);
+      const sw = (S - dw) / 2;
+      cw(sw, GH, T, -(dw / 2 + sw / 2), y0 + GH / 2, S / 2 - T / 2);
+      cw(sw, GH, T, (dw / 2 + sw / 2), y0 + GH / 2, S / 2 - T / 2);
+      cw(dw, GH - dh, T, 0, y0 + dh + (GH - dh) / 2, S / 2 - T / 2);
+      const upper = new THREE.Mesh(new THREE.BoxGeometry(S, 14.65 - GH, S), matHull);
+      upper.position.y = y0 + GH + (14.65 - GH) / 2; g.add(upper);
+      const fl = new THREE.Mesh(new THREE.BoxGeometry(S - 2 * T, 0.03, S - 2 * T), trackMat(new THREE.MeshStandardMaterial({ color: 0x5b5f66, roughness: 0.7, metalness: 0.4 })));
+      fl.position.y = 0.095; g.add(fl);
+      for (const sx of [-1.8, 1.8]) { const con = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.0, 0.7), matHullDark); con.position.set(sx, 0.58, -S / 2 + T + 0.45); g.add(con);
+        const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.6), matCyan); scr.position.set(sx, 1.45, -S / 2 + T + 0.82); g.add(scr); }
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.05, 0.2), trackMat(new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff2d8, emissiveIntensity: 2.4 })));
+      lamp.position.set(0, y0 + GH - 0.12, 0); g.add(lamp);
+      const il = new THREE.PointLight(0xffe2b8, 12, 9, 1.5); il.position.set(0, y0 + GH - 0.5, 0); g.add(il);
+    }
     for (let f = 0; f < 4; f++) for (const side of [0, 1, 2, 3]) {
       const rot = side * Math.PI / 2;
       const dist = 3.16;
@@ -715,7 +833,7 @@ export async function createMarsAmbushMission(opts = {}) {
     obsFrame.position.y = 17.7; g.add(obsFrame);
     const roof = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 4.5, 0.45, 8), matHullDark);
     roof.position.y = 18.0; g.add(roof);
-    addAirlock(g, 0, 1.6, 3.22, 0);
+    addAirlock(g, 0, 0.08, 3.12, 0, 'command');
     addSign(g, 'COMMAND', 'FLIGHT CONTROL', 0, 5.6, 3.25, 0, 4.4, 1.2);
     const dishPivot = new THREE.Group();
     dishPivot.position.y = 18.3;
@@ -802,9 +920,9 @@ export async function createMarsAmbushMission(opts = {}) {
       const gy = groundY(x, z);
       const legH = (base + yLift - 1.1) - gy;
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, Math.max(0.6, legH), 6), matSteel);
-      leg.position.set(x, gy + legH / 2, z); g.add(leg);
+      leg.position.set(x, gy + legH / 2, z); leg.userData.skyLeg = [x, z]; g.add(leg);
       const foot = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.16, 0.7), matHullDark);
-      foot.position.set(x, gy + 0.08, z); g.add(foot);
+      foot.position.set(x, gy + 0.08, z); foot.userData.skyLeg = [x, z]; g.add(foot);
     }
     colony.add(g);
   }
@@ -1099,6 +1217,139 @@ export async function createMarsAmbushMission(opts = {}) {
   player.android = null;
   scene.add(player.group);
 
+
+  // ---------------------------------------------------------------- big heavy plasma rifle for the titanium android
+  const rifle = { group: new THREE.Group(), muzzle: new THREE.Object3D(), flash: null, flashLight: null, laser: null, laserDot: null, flashTimer: 0, attached: false, shotsFromMuzzle: 0, lastShot: null };
+  rifle.group.name = 'mars-plasma-rifle';
+  {
+    const g = rifle.group;
+    const gunMetal = new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.32, metalness: 0.92 });
+    const titanium = new THREE.MeshStandardMaterial({ color: 0xb9c0c6, roughness: 0.28, metalness: 0.95 });
+    const darkPoly = new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.75, metalness: 0.25 });
+    const cyanGlow = new THREE.MeshStandardMaterial({ color: 0x06222c, emissive: 0x3fe0ff, emissiveIntensity: 3.2, roughness: 0.25 });
+    const amberGlow = new THREE.MeshStandardMaterial({ color: 0x221400, emissive: 0xffa52a, emissiveIntensity: 2.4 });
+    const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; g.add(m); return m; };
+    // rifle is modelled along +Z (barrel forward), grip near origin
+    add(new THREE.BoxGeometry(0.20, 0.26, 0.95), gunMetal, 0, 0.06, 0.18);                 // receiver
+    add(new THREE.BoxGeometry(0.22, 0.08, 0.9), titanium, 0, 0.21, 0.2);                   // top spine
+    add(new THREE.BoxGeometry(0.215, 0.05, 0.7), darkPoly, 0, -0.09, 0.2);                 // lower receiver
+    add(new THREE.BoxGeometry(0.012, 0.07, 0.62), cyanGlow, 0.105, 0.07, 0.2);             // side energy channel
+    add(new THREE.BoxGeometry(0.012, 0.07, 0.62), cyanGlow, -0.105, 0.07, 0.2);
+    // stock
+    add(new THREE.BoxGeometry(0.14, 0.22, 0.42), darkPoly, 0, 0.04, -0.48);
+    add(new THREE.BoxGeometry(0.16, 0.28, 0.07), gunMetal, 0, 0.02, -0.71);                // butt pad
+    add(new THREE.BoxGeometry(0.06, 0.05, 0.36), titanium, 0, 0.17, -0.46);                // cheek rest
+    // pistol grip + trigger guard
+    add(new THREE.BoxGeometry(0.09, 0.26, 0.12), darkPoly, 0, -0.2, -0.12, 0.32);
+    add(new THREE.TorusGeometry(0.07, 0.014, 6, 12, Math.PI), gunMetal, 0, -0.13, 0.02, Math.PI / 2, 0, Math.PI);
+    // fore grip
+    add(new THREE.BoxGeometry(0.08, 0.22, 0.1), darkPoly, 0, -0.2, 0.62, -0.15);
+    // long barrel shroud
+    add(new THREE.CylinderGeometry(0.085, 0.095, 0.95, 12), gunMetal, 0, 0.08, 1.1, Math.PI / 2);
+    for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(0.2, 0.025, 0.05), darkPoly, 0, 0.08, 0.78 + i * 0.14);  // shroud vents
+    // glowing cyan energy coils around the barrel
+    for (let i = 0; i < 5; i++) add(new THREE.TorusGeometry(0.115, 0.026, 8, 18), cyanGlow, 0, 0.08, 0.8 + i * 0.15);
+    add(new THREE.CylinderGeometry(0.035, 0.035, 1.05, 8), titanium, 0, 0.08, 1.12, Math.PI / 2);  // inner barrel
+    // muzzle brake
+    add(new THREE.CylinderGeometry(0.11, 0.1, 0.2, 12), titanium, 0, 0.08, 1.64, Math.PI / 2);
+    add(new THREE.CylinderGeometry(0.07, 0.07, 0.03, 12), cyanGlow, 0, 0.08, 1.745, Math.PI / 2);
+    // optic rail + scope
+    add(new THREE.BoxGeometry(0.07, 0.04, 0.62), darkPoly, 0, 0.27, 0.18);
+    add(new THREE.CylinderGeometry(0.065, 0.065, 0.36, 12), gunMetal, 0, 0.36, 0.16, Math.PI / 2);
+    add(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 12), cyanGlow, 0, 0.36, 0.35, Math.PI / 2);
+    add(new THREE.CylinderGeometry(0.075, 0.065, 0.06, 12), titanium, 0, 0.36, -0.03, Math.PI / 2);
+    // power cell
+    add(new THREE.BoxGeometry(0.14, 0.2, 0.22), titanium, 0, -0.2, 0.3);
+    add(new THREE.BoxGeometry(0.145, 0.04, 0.16), amberGlow, 0, -0.2, 0.3);
+    rifle.muzzle.position.set(0, 0.08, 1.78);
+    g.add(rifle.muzzle);
+    rifle.flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeRadialSprite('rgba(220,252,255,1)', 'rgba(40,190,255,0)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+    rifle.flash.scale.set(1.6, 1.6, 1); rifle.flash.position.copy(rifle.muzzle.position); g.add(rifle.flash);
+    const star = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.22), new THREE.MeshBasicMaterial({ color: 0xbff8ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    star.position.copy(rifle.muzzle.position); rifle.flash.add(star); rifle.flashStar = star;
+    rifle.flashLight = new THREE.PointLight(0x66e8ff, 0, 9, 1.6); rifle.flashLight.position.copy(rifle.muzzle.position); g.add(rifle.flashLight);
+    g.scale.setScalar(1.0);
+    g.visible = false;
+    scene.add(g);
+    // faint cyan targeting laser from the muzzle along the aim line
+    const laserGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, 1)]);
+    rifle.laser = new THREE.Line(laserGeo, new THREE.LineBasicMaterial({ color: 0x5ff0ff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+    rifle.laser.frustumCulled = false; rifle.laser.visible = false; scene.add(rifle.laser);
+    rifle.laserDot = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeRadialSprite('rgba(190,250,255,0.95)', 'rgba(40,190,255,0)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    rifle.laserDot.scale.set(0.35, 0.35, 1); rifle.laserDot.visible = false; scene.add(rifle.laserDot);
+  }
+  const rifleTmp = { hand: new THREE.Vector3(), dir: new THREE.Vector3(), muzzle: new THREE.Vector3(), right: new THREE.Vector3() };
+  function aimDirection(out) {
+    // horizontal aim follows the camera yaw; vertical follows camera pitch (clamped) so the rifle points at the crosshair
+    const cp = Math.cos(camCtl.pitch * 0.8);
+    return out.set(-Math.sin(camCtl.yaw) * cp, -Math.sin(camCtl.pitch * 0.8), -Math.cos(camCtl.yaw) * cp).normalize();
+  }
+  function poseRifleArms() {
+    if (!player.android) return;
+    const a = player.android;
+    const armR = a.getObjectByName('Arm_R'), foreR = a.getObjectByName('Forearm_R');
+    const armL = a.getObjectByName('Arm_L'), foreL = a.getObjectByName('Forearm_L');
+    // combat-ready aiming stance: right arm forward, elbow bent, holding the rifle toward the aim direction
+    if (armR && armR.userData.rest) { armR.rotation.x = armR.userData.rest.x - 1.18; armR.rotation.z = armR.userData.rest.z - 0.12; }
+    if (foreR && foreR.userData.rest) { foreR.rotation.x = foreR.userData.rest.x - 0.42; }
+    if (armL && armL.userData.rest) { armL.rotation.x = armL.userData.rest.x - 0.95; armL.rotation.z = armL.userData.rest.z + 0.38; }
+    if (foreL && foreL.userData.rest) { foreL.rotation.x = foreL.userData.rest.x - 0.85; }
+  }
+  function updateRifle(dt) {
+    rifle.flashTimer = Math.max(0, rifle.flashTimer - dt);
+    const combat = state.phase === 'combat' || state.phase === 'end';
+    if (!player.android || !combat || !player.group.visible) { rifle.group.visible = false; rifle.laser.visible = false; rifle.laserDot.visible = false; return; }
+    poseRifleArms();
+    player.group.updateMatrixWorld(true);
+    const fore = player.android.getObjectByName('Forearm_R') || player.android.getObjectByName('Arm_R');
+    const hand = rifleTmp.hand;
+    if (fore) {
+      fore.getWorldPosition(hand);
+      // forearm origin is the elbow; the hand is ~0.42 m further along the forearm toward the wrist
+      const wristDir = new THREE.Vector3(0, -1, 0).transformDirection(fore.matrixWorld);
+      hand.addScaledVector(wristDir, 0.40);
+    } else hand.copy(player.pos).add(new THREE.Vector3(0.3, 1.2, 0));
+    const dir = aimDirection(rifleTmp.dir);
+    // place the rifle so its grip sits in the right hand, barrel along the aim direction
+    const g = rifle.group;
+    g.visible = true;
+    rifle.attached = true;
+    g.position.copy(hand).addScaledVector(dir, -0.05);
+    g.up.set(0, 1, 0);
+    g.lookAt(hand.clone().add(dir));
+    // Object3D.lookAt turns the object's +Z toward the target, so the +Z barrel points along the aim
+    g.updateMatrixWorld(true);
+    // muzzle flash
+    const f = rifle.flashTimer / 0.09;
+    rifle.flash.material.opacity = f > 0 ? Math.min(1, f * 1.2) : 0;
+    rifle.flashStar.material.opacity = rifle.flash.material.opacity;
+    rifle.flashStar.rotation.z = state.time * 9;
+    const fs = 1.2 + (1 - Math.max(0, f)) * 0.9;
+    rifle.flash.scale.set(fs * 1.5, fs * 1.5, 1);
+    rifle.flashLight.intensity = f > 0 ? 30 * f : 0;
+    // targeting laser: from muzzle along aim until it meets terrain/target distance
+    const mz = rifle.muzzle.getWorldPosition(rifleTmp.muzzle);
+    let len = 60;
+    for (let t = 1; t < 60; t += 0.5) {
+      const x = mz.x + dir.x * t, y = mz.y + dir.y * t, z = mz.z + dir.z * t;
+      if (y <= marsWalkHeight(x, z)) { len = t; break; }
+    }
+    let hitAlien = null;
+    for (const al of aliens) {
+      if (al.dead) continue;
+      const vx = al.pos.x - mz.x, vz = al.pos.z - mz.z;
+      const t = vx * dir.x + vz * dir.z;
+      if (t > 0 && t < len && Math.hypot(vx - dir.x * t, vz - dir.z * t) < 0.8 && Math.abs((mz.y + dir.y * t) - (al.pos.y + 1.1)) < 1.3) { len = t; hitAlien = al; }
+    }
+    const end = mz.clone().addScaledVector(dir, len);
+    const pos = rifle.laser.geometry.attributes.position;
+    pos.setXYZ(0, mz.x, mz.y, mz.z); pos.setXYZ(1, end.x, end.y, end.z); pos.needsUpdate = true;
+    rifle.laser.material.color.setHex(hitAlien ? 0xff5a3c : 0x5ff0ff);
+    rifle.laser.visible = state.phase === 'combat';
+    rifle.laserDot.position.copy(end); rifle.laserDot.visible = state.phase === 'combat';
+    rifle.laserDot.material.color.setHex(hitAlien ? 0xff6a4a : 0xffffff);
+  }
+
   // ---------------------------------------------------------------- plasma bolts
   const bolts = [];
   const boltGeo = new THREE.CapsuleGeometry(0.07, 0.7, 3, 6); boltGeo.rotateX(Math.PI / 2);
@@ -1116,9 +1367,17 @@ export async function createMarsAmbushMission(opts = {}) {
     if (player.fireCooldown > 0 || state.phase !== 'combat' || state.ended) return;
     player.fireCooldown = 0.22; state.shots++;
     const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
-    const origin = new THREE.Vector3().copy(player.pos).add(new THREE.Vector3(0, 1.3, 0)).addScaledVector(dir, 0.8);
+    let origin;
+    if (rifle.attached && rifle.group.visible) {
+      // fire from the tip of the rifle barrel
+      rifle.group.updateMatrixWorld(true);
+      origin = rifle.muzzle.getWorldPosition(new THREE.Vector3());
+      rifle.flashTimer = 0.09;
+      rifle.shotsFromMuzzle++;
+    } else origin = new THREE.Vector3().copy(player.pos).add(new THREE.Vector3(0, 1.3, 0)).addScaledVector(dir, 0.8);
     const target = new THREE.Vector3().copy(camera.position).addScaledVector(dir, 120);
     const d = target.sub(origin).normalize();
+    rifle.lastShot = { origin: origin.toArray().map((v) => +v.toFixed(3)), dir: d.toArray().map((v) => +v.toFixed(3)), fromMuzzle: rifle.attached && rifle.group.visible };
     const m = new THREE.Mesh(boltGeo, boltMat);
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: boltGlowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     glow.scale.set(1.1, 1.1, 1); m.add(glow);
@@ -1616,6 +1875,173 @@ export async function createMarsAmbushMission(opts = {}) {
     player.group.position.y += terr - sole;
   }
 
+
+  // ---------------------------------------------------------------- solid colony collision + walkable doorways
+  // Colliders are 2D footprints (XZ): wall segments (capsules), circles and oriented boxes.
+  // Enterable buildings are built from wall segments with real doorway gaps, so the only way in or out is the airlock.
+  const wallSegs = [];   // { ax, az, bx, bz, t }  t = half thickness
+  const circleCols = []; // { x, z, r }
+  const boxCols = [];    // { x, z, rot, hx, hz }
+  const doorways = [];   // { name, kind, x, z, nx, nz, inside: [x, z] }
+  const ARENA_RADIUS = 95;
+  function l2w(x, z, rot, lx, lz) { const c = Math.cos(rot), sn = Math.sin(rot); return [x + lx * c + lz * sn, z - lx * sn + lz * c]; }
+  function addSegL(x, z, rot, x0, z0, x1, z1, t = 0.1) {
+    const a = l2w(x, z, rot, x0, z0), b = l2w(x, z, rot, x1, z1);
+    wallSegs.push({ ax: a[0], az: a[1], bx: b[0], bz: b[1], t });
+  }
+  function addBoxL(x, z, rot, lx, lz, hx, hz, lrot = 0) { const c = l2w(x, z, rot, lx, lz); boxCols.push({ x: c[0], z: c[1], rot: rot + lrot, hx, hz }); }
+  const DOOR_GAP = 2.6;
+  // habitat modules
+  const MODULES = [
+    [20, -4, 14, Math.PI / 2, 2, 'HAB-01'], [31, 8, 10, Math.PI / 2, 1, 'HAB-02'], [-8, -40, 16, 0.15, 1, 'HAB-03'],
+    [10, -42, 12, -0.2, 2, 'HAB-04'], [-38, 8, 11, Math.PI / 2 + 0.3, 1, 'HAB-05'], [36, -14, 9, 0.4, 1, 'HAB-06'],
+  ];
+  for (const [x, z, len, rot, floors, name] of MODULES) {
+    const hw = 2.6, hl = len / 2, dg = DOOR_GAP / 2;
+    addSegL(x, z, rot, -hl, -hw, hl, -hw);          // back
+    addSegL(x, z, rot, -hl, -hw, -hl, hw);          // left
+    addSegL(x, z, rot, hl, -hw, hl, hw);            // right
+    addSegL(x, z, rot, -hl, hw, -dg, hw);           // front left of door
+    addSegL(x, z, rot, dg, hw, hl, hw);             // front right of door
+    const d = l2w(x, z, rot, 0, hw), n = l2w(0, 0, rot, 0, 1), ins = l2w(x, z, rot, 0, 0);
+    doorways.push({ name, kind: 'module', x: d[0], z: d[1], nx: n[0], nz: n[1], inside: ins });
+    // interior furniture
+    for (let i = 0; i < Math.floor(len / 4); i++) {
+      const cx = -hl + 2.0 + i * 4.0;
+      if (Math.abs(cx) < 1.6) continue;
+      addBoxL(x, z, rot, cx, -hw + 0.18 + 0.5, 0.95, 0.45);
+    }
+    addBoxL(x, z, rot, hl - 0.18 - 0.4, 0.6, 0.3, 0.7);
+  }
+  // geodesic bio-domes: ring wall with a gap into the +Z airlock vestibule
+  const DOMES = [[-26, -8, 9, 'BIO-DOME-1'], [-20, -28, 7, 'BIO-DOME-2'], [24, -26, 6, 'BIO-DOME-3']];
+  for (const [x, z, R, name] of DOMES) {
+    const rc = R + 0.7;
+    const gapHalf = Math.asin(Math.min(0.9, 1.45 / R));
+    const steps = Math.max(16, Math.round(rc * 3));
+    const a0 = gapHalf, a1 = Math.PI * 2 - gapHalf;
+    let prev = null;
+    for (let i = 0; i <= steps; i++) {
+      const th = a0 + (a1 - a0) * (i / steps);
+      const p = [Math.sin(th) * rc, Math.cos(th) * rc];
+      if (prev) addSegL(x, z, 0, prev[0], prev[1], p[0], p[1], 0.22);
+      prev = p;
+    }
+    // vestibule: VW 3.0, VD 3.0 centred at z = R + 1.0; front door at z = R + 2.5
+    const VW = 3.0, vz0 = R - 0.5, vz1 = R + 2.5, dg = 2.3 / 2;
+    addSegL(x, z, 0, -VW / 2, vz0, -VW / 2, vz1);
+    addSegL(x, z, 0, VW / 2, vz0, VW / 2, vz1);
+    for (const fz of [vz1]) {
+      addSegL(x, z, 0, -VW / 2, fz, -dg, fz);
+      addSegL(x, z, 0, dg, fz, VW / 2, fz);
+    }
+    // hydroponic racks inside the dome
+    for (let row = 0; row < 3; row++) addBoxL(x, z, 0, 0, (row - 1) * R * 0.28, R * 0.475, 0.28);
+    const d = l2w(x, z, 0, 0, vz1);
+    doorways.push({ name, kind: 'dome', x: d[0], z: d[1], nx: 0, nz: 1, inside: [x, z] });
+  }
+  // command centre
+  {
+    const x = 2, z = -18, S = 3.1, dg = 1.3;
+    addSegL(x, z, 0, -S, -S, S, -S); addSegL(x, z, 0, -S, -S, -S, S); addSegL(x, z, 0, S, -S, S, S);
+    addSegL(x, z, 0, -S, S, -dg, S); addSegL(x, z, 0, dg, S, S, S);
+    for (const sx of [-1.8, 1.8]) addBoxL(x, z, 0, sx, -S + 0.2 + 0.45, 0.75, 0.35);
+    doorways.push({ name: 'COMMAND', kind: 'command', x, z: z + S, nx: 0, nz: 1, inside: [x, z] });
+  }
+  // cryo tank farm (-46, -6)
+  {
+    const x = -46, z = -6;
+    for (const [lx, lz, r] of [[-3.2, 0, 1.7], [0.4, 0.2, 1.5], [3.6, -0.2, 1.6], [-0.2, -4.0, 1.8]]) { const c = l2w(x, z, 0, lx, lz); circleCols.push({ x: c[0], z: c[1], r }); }
+    addBoxL(x, z, 0, 0.2, 4.2, 4.6, 1.15);
+    addBoxL(x, z, 0, 5.4, 2.0, 0.6, 0.4);
+    for (const sx of [-4.2, 4.4]) addBoxL(x, z, 0, sx, 2.15, 0.1, 0.1);
+  }
+  // comms tower (42, 16)
+  circleCols.push({ x: 42, z: 16, r: 1.55 });
+  // rovers
+  for (const [x, z, rot] of [[14, 30, 0.6], [-12, 30, -2.2]]) boxCols.push({ x, z, rot, hx: 1.55, hz: 1.7 });
+  for (const [x, z, rot] of [[-16, 22, 0.6], [15, 24, -0.8], [18, 8, 1.2]]) boxCols.push({ x, z, rot, hx: 1.7, hz: 1.9 });
+  // crate stacks and cargo pallets
+  for (const [x, z, n] of [[8, 32, 5], [-4, -20, 4], [30, 20, 4], [-30, -18, 3]]) {
+    const maxI = n - 1;
+    const x0 = -1.5 - 0.8, x1 = (Math.min(maxI, 2) % 3) * 1.5 - 1.5 + 0.8;
+    const z1 = (Math.floor(maxI / 3) % 2) * 1.4 + 0.75;
+    boxCols.push({ x: x + (x0 + x1) / 2, z: z + (-0.75 + z1) / 2, rot: 0, hx: (x1 - x0) / 2, hz: (z1 + 0.75) / 2 });
+  }
+  boxCols.push({ x: -14 + 1.9, z: 28 + 0.8, rot: 0, hx: 2.9, hz: 1.6 });
+  // connecting tube between HAB-01 / HAB-02 (low horizontal tube)
+  boxCols.push({ x: 25.5, z: 2, rot: 0, hx: 1.2, hz: 6.0 });
+  // landing pad blast deflectors and crane mast
+  for (const side of [-1, 1]) boxCols.push({ x: PAD.x + side * 7.4, z: PAD.z - 2.2, rot: 0, hx: 0.35, hz: 3.25 });
+  boxCols.push({ x: PAD.x + PAD.r + 5.5, z: PAD.z - 6, rot: 0, hx: 0.3, hz: 0.3 });
+  // Remove solid props (sky-tube legs etc.) that ended up inside an enterable building footprint.
+  function insideEnterable(px, pz) {
+    for (const [x, z, len, rot] of MODULES) { const dx = px - x, dz = pz - z, c = Math.cos(rot), sn = Math.sin(rot); const lx = dx * c - dz * sn, lz = dx * sn + dz * c; if (Math.abs(lx) < len / 2 + 0.3 && Math.abs(lz) < 2.9) return true; }
+    for (const [x, z, R] of DOMES) if (Math.hypot(px - x, pz - z) < R + 0.9 || (Math.abs(px - x) < 1.8 && pz - z > 0 && pz - z < R + 2.8)) return true;
+    if (Math.abs(px - 2) < 3.4 && Math.abs(pz + 18) < 3.4) return true;
+    return false;
+  }
+  // sky-tube support legs
+  for (const [x0, z0, x1, z1] of [[-26, -8, 2, -18], [2, -18, 24, -26], [-20, -28, -8, -40], [20, -4, 2, -18], [24, -26, 10, -42]]) {
+    const len = Math.hypot(x1 - x0, z1 - z0), nLegs = Math.max(2, Math.round(len / 5));
+    for (let i = 0; i <= nLegs; i++) { const t = i / nLegs; circleCols.push({ x: x0 + (x1 - x0) * t, z: z0 + (z1 - z0) * t, r: 0.38 }); }
+  }
+
+  for (let i = circleCols.length - 1; i >= 0; i--) if (insideEnterable(circleCols[i].x, circleCols[i].z)) circleCols.splice(i, 1);
+  for (let i = boxCols.length - 1; i >= 0; i--) if (insideEnterable(boxCols[i].x, boxCols[i].z) && boxCols[i].hx < 0.5 && boxCols[i].hz < 0.5) boxCols.splice(i, 1);
+  colony.traverse((o) => { if (o.userData.skyLeg && insideEnterable(o.userData.skyLeg[0], o.userData.skyLeg[1])) o.visible = false; });
+  function pushOutCircle(p, cx, cz, r) {
+    const dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
+    if (d >= r) return false;
+    if (d < 1e-6) { p.x = cx + r; return true; }
+    p.x = cx + dx / d * r; p.z = cz + dz / d * r;
+    return true;
+  }
+  function resolveSegment(p, s, radius) {
+    const abx = s.bx - s.ax, abz = s.bz - s.az, l2 = abx * abx + abz * abz;
+    let t = l2 > 0 ? ((p.x - s.ax) * abx + (p.z - s.az) * abz) / l2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    return pushOutCircle(p, s.ax + abx * t, s.az + abz * t, radius + s.t);
+  }
+  function resolveBox(p, b, radius) {
+    const c = Math.cos(b.rot), sn = Math.sin(b.rot);
+    const dx = p.x - b.x, dz = p.z - b.z;
+    // inverse rotation (world -> local)
+    const lx = dx * c - dz * sn, lz = dx * sn + dz * c;
+    const ex = b.hx + radius, ez = b.hz + radius;
+    if (Math.abs(lx) >= ex || Math.abs(lz) >= ez) return false;
+    // inside expanded box: push out along the axis of least penetration; rounded corners
+    const px = ex - Math.abs(lx), pz = ez - Math.abs(lz);
+    const cx = Math.max(-b.hx, Math.min(b.hx, lx)), cz = Math.max(-b.hz, Math.min(b.hz, lz));
+    const inCoreX = Math.abs(lx) <= b.hx, inCoreZ = Math.abs(lz) <= b.hz;
+    let nlx = lx, nlz = lz;
+    if (!inCoreX && !inCoreZ) {
+      const ddx = lx - cx, ddz = lz - cz, d = Math.hypot(ddx, ddz);
+      if (d >= radius) return false;
+      if (d < 1e-6) { nlx = cx + radius; nlz = cz; } else { nlx = cx + ddx / d * radius; nlz = cz + ddz / d * radius; }
+    } else if (px < pz) nlx = (lx >= 0 ? 1 : -1) * ex;
+    else nlz = (lz >= 0 ? 1 : -1) * ez;
+    p.x = b.x + nlx * c + nlz * sn; p.z = b.z - nlx * sn + nlz * c;
+    return true;
+  }
+  const collisionStats = { playerHits: 0, alienHits: 0 };
+  function resolveColonyCollisions(p, radius, who = 'player') {
+    let hit = false;
+    for (let iter = 0; iter < 4; iter++) {
+      let any = false;
+      for (const s of wallSegs) if (resolveSegment(p, s, radius)) any = true;
+      for (const c of circleCols) if (pushOutCircle(p, c.x, c.z, c.r + radius)) any = true;
+      for (const b of boxCols) if (resolveBox(p, b, radius)) any = true;
+      if (!any) break;
+      hit = true;
+    }
+    const rr = Math.hypot(p.x, p.z), lim = ARENA_RADIUS - radius;
+    if (rr > lim) { p.x *= lim / rr; p.z *= lim / rr; hit = true; }
+    if (hit) { if (who === 'player') collisionStats.playerHits++; else collisionStats.alienHits++; }
+    return hit;
+  }
+  const PLAYER_RADIUS = 0.42, ALIEN_RADIUS = 0.5;
+
   // ---------------------------------------------------------------- player update
   function updatePlayer(dt) {
     const gp = gamepadState();
@@ -1652,8 +2078,14 @@ export async function createMarsAmbushMission(opts = {}) {
 
     if (!player.onGround) player.vel.y -= MARS_GRAVITY * dt;
     player.pos.addScaledVector(player.vel, dt);
-    const rr = Math.hypot(player.pos.x, player.pos.z);
-    if (rr > 95) { player.pos.x *= 95 / rr; player.pos.z *= 95 / rr; }
+    {
+      const bx = player.pos.x, bz = player.pos.z;
+      if (resolveColonyCollisions(player.pos, PLAYER_RADIUS, 'player')) {
+        // wall sliding: cancel only the velocity component that pushed into the wall
+        const px = player.pos.x - bx, pz = player.pos.z - bz, pl = Math.hypot(px, pz);
+        if (pl > 1e-6) { const nx = px / pl, nz = pz / pl, vn = player.vel.x * nx + player.vel.z * nz; if (vn < 0) { player.vel.x -= vn * nx; player.vel.z -= vn * nz; } }
+      }
+    }
     const gy = marsWalkHeight(player.pos.x, player.pos.z);
     if (player.pos.y <= gy) {
       if (!player.onGround && player.vel.y < -2.5) spawnDust(player.pos.x, gy, player.pos.z, 6, 1.0, 0.7, 0.9);
@@ -1672,7 +2104,8 @@ export async function createMarsAmbushMission(opts = {}) {
     // Titanium android: no whole-body bob (its own gait bobs the pelvis) so the soles stay planted on the terrain.
     const bob = (player.onGround && !player.android) ? Math.abs(Math.sin(player.stepTimer)) * 0.10 * Math.min(1, hs / 3) : 0;
     player.group.position.set(player.pos.x, player.pos.y + bob, player.pos.z);
-    if (hs > 0.4) player.group.rotation.y = Math.atan2(player.vel.x, player.vel.z);
+    if (state.phase === 'combat' && player.android) player.group.rotation.y = camCtl.yaw + Math.PI;
+    else if (hs > 0.4) player.group.rotation.y = Math.atan2(player.vel.x, player.vel.z);
     else player.group.rotation.y = camCtl.yaw + Math.PI;
     if (player.android) {
       updatePass2Robot(player.android, state.time, { moving: hs > 0.35 && player.onGround, jumping: !player.onGround, floaty: false });
@@ -1733,6 +2166,7 @@ export async function createMarsAmbushMission(opts = {}) {
       a.vy -= MARS_GRAVITY * dt;
       a.pos.y += a.vy * dt;
       a.pos.x += a.leapVel.x * ALIEN_MOTION_SCALE * dt; a.pos.z += a.leapVel.z * ALIEN_MOTION_SCALE * dt;
+      resolveColonyCollisions(a.pos, ALIEN_RADIUS, 'alien');
       const gy = marsWalkHeight(a.pos.x, a.pos.z);
       playAnim(a, 'Combat_Run', 0.15, 0.7 * ALIEN_MOTION_SCALE);
       if (a.pos.y <= gy && a.vy < 0) {
@@ -1754,6 +2188,10 @@ export async function createMarsAmbushMission(opts = {}) {
         a.stridePhase += dt * (run ? 5.0 : 3.0) * ALIEN_MOTION_SCALE;
         const bound = 1 + 0.18 * Math.sin(a.stridePhase);
         a.pos.x += dir.x * moveSpeed * bound * dt; a.pos.z += dir.z * moveSpeed * bound * dt;
+        if (resolveColonyCollisions(a.pos, ALIEN_RADIUS, 'alien')) {
+          // blocked by a solid wall: slide along it toward the side that gets closer to the player
+          a.wallSlide = (a.wallSlide || 0) + dt;
+        }
         playAnim(a, run ? 'Combat_Run' : 'Stride_Walk', 0.25, ALIEN_MOTION_SCALE);
         a.state = run ? 'run' : 'stalk';
         const s = Math.floor(a.stridePhase / Math.PI);
@@ -1785,6 +2223,7 @@ export async function createMarsAmbushMission(opts = {}) {
       const dx = a.pos.x - o.pos.x, dz = a.pos.z - o.pos.z; const d = Math.hypot(dx, dz);
       if (d < 1.6 && d > 0.001) { a.pos.x += (dx / d) * (1.6 - d) * 0.5; a.pos.z += (dz / d) * (1.6 - d) * 0.5; }
     }
+    if (!a.airborne) resolveColonyCollisions(a.pos, ALIEN_RADIUS, 'alien');
 
     a.mixer.update(dt);
     if (a.airborne) {
@@ -1883,6 +2322,8 @@ export async function createMarsAmbushMission(opts = {}) {
       else if (player.android) { updatePass2Robot(player.android, state.time, { moving: false, jumping: false, floaty: false }); plantAndroidSoles(); }
       for (const a of aliens) updateAlien(a, dt);
       updateBolts(dt);
+      updateAirlocks(dt);
+      updateRifle(dt);
       if (state.phase === 'combat') updateWaves();
       if (api.cameraOverride) { camera.position.set(...api.cameraOverride.pos); camera.lookAt(...api.cameraOverride.look); }
       else updateCameraFollow(dt);
@@ -1986,6 +2427,19 @@ export async function createMarsAmbushMission(opts = {}) {
     simulate(seconds, step = 1 / 60) { const n = Math.round(seconds / step); for (let i = 0; i < n; i++) update(step); renderer.render(scene, camera); },
     renderOnce() { renderer.render(scene, camera); },
     fire: fireBolt,
+    doorways, wallSegs, circleCols, boxCols, airlocks, collisionStats,
+    resolveColonyCollisions,
+    rifleInfo() {
+      rifle.group.updateMatrixWorld(true);
+      const mz = rifle.muzzle.getWorldPosition(new THREE.Vector3());
+      const barrel = new THREE.Vector3(0, 0, 1).transformDirection(rifle.group.matrixWorld);
+      const aim = aimDirection(new THREE.Vector3());
+      const box = new THREE.Box3().setFromObject(rifle.group);
+      const size = box.getSize(new THREE.Vector3());
+      return { attached: rifle.attached, visible: rifle.group.visible, inScene: !!rifle.group.parent, muzzle: mz.toArray().map((v) => +v.toFixed(3)), barrelDir: barrel.toArray().map((v) => +v.toFixed(3)), aimDir: aim.toArray().map((v) => +v.toFixed(3)), barrelAimDot: +barrel.dot(aim).toFixed(4), size: size.toArray().map((v) => +v.toFixed(2)), shotsFromMuzzle: rifle.shotsFromMuzzle, lastShot: rifle.lastShot, flashOpacity: +rifle.flash.material.opacity.toFixed(3), laserVisible: rifle.laser.visible, meshes: rifle.group.children.length };
+    },
+    setPlayer(x, z, yaw) { player.pos.set(x, marsWalkHeight(x, z), z); player.vel.set(0, 0, 0); player.group.position.copy(player.pos); if (yaw != null) camCtl.yaw = yaw; },
+    setKeys(codes) { keys.clear(); for (const c of codes) keys.add(c); },
     dispose() {
       running = false; cancelAnimationFrame(raf);
       window.removeEventListener('keydown', onKeyDown); window.removeEventListener('keyup', onKeyUp);
