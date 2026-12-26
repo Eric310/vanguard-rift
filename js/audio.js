@@ -290,6 +290,12 @@ export function createAudio() {
       noise(0.28 + size * 0.12, 0.55, 180);
       tone(140, 0.32, "sawtooth", 0.28, 40);
     },
+    ring() {
+      // Bright ascending bonus chime for flying cleanly through a gate ring
+      tone(784, 0.1, "sine", 0.32, 1175);
+      tone(1175, 0.16, "triangle", 0.26, 1568);
+      tone(1568, 0.26, "sine", 0.2, 2093);
+    },
     power() {
       tone(440, 0.12, "triangle", 0.3, 880);
       tone(660, 0.18, "sine", 0.22, 1320);
