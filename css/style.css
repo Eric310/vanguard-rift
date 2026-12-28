@@ -2163,7 +2163,8 @@ body.edge-hud.mobile-hud.edge-live .hud-bottom {
 }
 body.edge-hud.mobile-hud.edge-live.edge-awake #touch-controls { opacity: 0.62; }
 body.edge-hud.mobile-hud.edge-live.edge-awake.edge-controls-active #touch-controls { opacity: 1; }
-body.edge-hud.mobile-hud.edge-live:not(.edge-awake) #touch-controls { opacity: 0 !important; }
+/* Steering stick + throttle stay visible during flight (were fading to invisible after 4.8 s idle). */
+body.edge-hud.mobile-hud.edge-live:not(.edge-awake) #touch-controls { opacity: 0.8 !important; }
 body.edge-hud.mobile-hud.edge-live:not(.edge-awake) .hud-bottom {
   opacity: 0 !important;
   visibility: hidden !important;
@@ -2286,7 +2287,8 @@ body.edge-hud.mobile-hud.edge-live #hud-banner {
   inset: 0;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(circle at 50% 50%, rgba(150, 245, 255, 0.55), rgba(60, 190, 255, 0.18) 45%, rgba(0, 0, 0, 0) 75%);
+  /* Edge vignette only: the middle of the screen stays clear so the view never washes out pale blue. */
+  background: radial-gradient(ellipse at 50% 50%, rgba(120, 220, 255, 0) 58%, rgba(110, 215, 255, 0.10) 80%, rgba(140, 230, 255, 0.42) 100%);
   transition: opacity 0.08s linear;
   z-index: 3;
 }
@@ -2330,4 +2332,29 @@ body.edge-hud.mobile-hud.edge-live #hud-banner {
   color: #fff;
   vertical-align: middle;
   letter-spacing: 0.06em;
+}
+
+/* Faint STEER label so phone players can find the steering stick */
+.touch-stick::after {
+  content: "STEER";
+  position: absolute;
+  left: 50%;
+  bottom: 7px;
+  transform: translateX(-50%);
+  font: 700 10px Rajdhani, "Segoe UI", sans-serif;
+  letter-spacing: 0.18em;
+  color: rgba(160, 240, 255, 0.75);
+  pointer-events: none;
+}
+.touch-stick::before {
+  content: "\2039          \203A";
+  position: absolute;
+  left: 0; right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  text-align: center;
+  white-space: pre;
+  font: 700 18px Rajdhani, "Segoe UI", sans-serif;
+  color: rgba(160, 240, 255, 0.55);
+  pointer-events: none;
 }

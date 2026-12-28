@@ -1374,34 +1374,85 @@ function buildScene(renderer, canvas, attempt) {
 
 
   const ringFlashes = [];
-  function ringBonusFlash(x, y, z, r) {
+  // Pre-built, reused ring-bonus effects: no geometry/material creation (and no shader churn)
+  // at the moment the ship passes through a ring, which used to hitch on slow phones.
+  const ringFlashPool = [];
+  const burstPool = [];
+  function buildRingFlash() {
     const group = new THREE.Group();
-    group.position.set(x, y, z);
     const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(r, 0.42, 10, 48),
-      new THREE.MeshBasicMaterial({ color: 0x9ffcff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.TorusGeometry(1, 0.05, 10, 48),
+      new THREE.MeshBasicMaterial({ color: 0x9ffcff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     const halo = new THREE.Mesh(
-      new THREE.CircleGeometry(r * 0.96, 40),
-      new THREE.MeshBasicMaterial({ color: 0x5cf0ff, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+      new THREE.CircleGeometry(0.96, 40),
+      new THREE.MeshBasicMaterial({ color: 0x5cf0ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    );
+    group.add(ring, halo);
+    group.visible = false;
+    scene.add(group);
+    return { group, ring, halo };
+  }
+  function buildBurst() {
+    const group = new THREE.Group();
+    for (let i = 0; i < 10; i++) {
+      const p = new THREE.Mesh(
+        new THREE.SphereGeometry(0.16, 6, 6),
+        new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffb347 : 0xff5a3a, transparent: true, opacity: 0 })
+      );
+      p.userData.v = new THREE.Vector3();
+      group.add(p);
+    }
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.4, 0.06, 6, 20),
+      new THREE.MeshBasicMaterial({ color: 0xffe0b0, transparent: true, opacity: 0 })
     );
     group.add(ring);
-    group.add(halo);
+    group.visible = false;
     scene.add(group);
-    ringFlashes.push({ group, life: 0.7, max: 0.7 });
-    burst(x, y, z, 1.2);
+    return group;
+  }
+  for (let i = 0; i < 3; i++) ringFlashPool.push(buildRingFlash());
+  for (let i = 0; i < 3; i++) burstPool.push(buildBurst());
+  function pooledBurst(x, y, z) {
+    const group = burstPool.find((g) => !g.visible);
+    if (!group) return;
+    group.position.set(x, y, z);
+    group.visible = true;
+    for (const child of group.children) {
+      child.material.opacity = 1;
+      child.scale.setScalar(1);
+      child.position.set(0, 0, 0);
+      if (child.userData.v) child.userData.v.set((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
+    }
+    bursts.push({ group, life: 1.45, max: 1.45, pooled: true });
+  }
+  function ringBonusFlash(x, y, z, r) {
+    const item = ringFlashPool.find((f) => !f.group.visible) || ringFlashPool[0];
+    let f = ringFlashes.find((e) => e.group === item.group);
+    if (!f) {
+      f = { group: item.group, ring: item.ring, halo: item.halo, life: 0.7, max: 0.7, base: r };
+      ringFlashes.push(f);
+    }
+    f.life = 0.7;
+    f.base = r;
+    item.group.position.set(x, y, z);
+    item.group.scale.setScalar(r);
+    item.group.visible = true;
+    item.ring.material.opacity = 0.95;
+    item.halo.material.opacity = 0.32;
+    pooledBurst(x, y, z);
   }
   function stepRingFlashes(dt) {
     for (let i = ringFlashes.length - 1; i >= 0; i--) {
       const f = ringFlashes[i];
       f.life -= dt;
       const t = Math.max(0, f.life / f.max);
-      const grow = 1 + (1 - t) * 0.35;
-      f.group.scale.setScalar(grow);
-      for (const c of f.group.children) c.material.opacity = (c.geometry.type === "CircleGeometry" ? 0.32 : 0.95) * t;
+      f.group.scale.setScalar(f.base * (1 + (1 - t) * 0.35));
+      f.ring.material.opacity = 0.95 * t;
+      f.halo.material.opacity = 0.32 * t;
       if (f.life <= 0) {
-        scene.remove(f.group);
-        for (const c of f.group.children) { c.geometry.dispose(); c.material.dispose(); }
+        f.group.visible = false;
         ringFlashes.splice(i, 1);
       }
     }
@@ -1448,7 +1499,8 @@ function buildScene(renderer, canvas, attempt) {
         }
       }
       if (b.life <= 0) {
-        scene.remove(b.group);
+        if (b.pooled) b.group.visible = false;
+        else scene.remove(b.group);
         bursts.splice(i, 1);
       }
     }

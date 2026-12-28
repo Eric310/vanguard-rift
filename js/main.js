@@ -1100,6 +1100,9 @@ function setError(text) {
   lobbyError.textContent = text || "";
 }
 
+const RING_FLASH_MS = 450;
+let ringFlashAt = 0;
+let ringFlashPrev = 0;
 function updateHud(state, id) {
   if (!state) return;
   syncCamLabel();
@@ -1213,7 +1216,20 @@ function updateHud(state, id) {
       flashEl.id = "ring-flash";
       (document.getElementById("hud") || document.body).appendChild(flashEl);
     }
-    if (flashEl) flashEl.style.opacity = ringBonus ? String(Math.min(1, state.ringFlash || 0) * 0.55) : "0";
+    // Ring bonus: brief, subtle edge glow driven by the wall clock (never a full-screen wash,
+    // and never held on screen by slow frames, because it expires in real time).
+    const rf = state.ringFlash || 0;
+    if (rf > 0.5 && rf > ringFlashPrev + 0.3) ringFlashAt = performance.now();
+    ringFlashPrev = rf;
+    if (!flashEl && ringFlashAt) {
+      flashEl = document.createElement("div");
+      flashEl.id = "ring-flash";
+      (document.getElementById("hud") || document.body).appendChild(flashEl);
+    }
+    if (flashEl) {
+      const age = ringFlashAt ? (performance.now() - ringFlashAt) / RING_FLASH_MS : 1;
+      flashEl.style.opacity = age < 1 ? String((1 - age) * 0.6) : "0";
+    }
   }
   const eff = document.getElementById("hud-efficiency");
   if (eff) eff.textContent = `EFFICIENCY ${Math.round(state.efficiency == null ? 100 : state.efficiency)} · UPKEEP ${(state.upkeep || 0).toFixed(2)} · WEAR ${Math.round(state.wear || 0)}`;
