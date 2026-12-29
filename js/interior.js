@@ -329,15 +329,13 @@ export function makeShipInterior() {
   fab.position.set(142, 0.8, -1.6);
   root.add(fab);
 
+  // Far fewer people in the game: the cast belongs to the YouTube films.
+  // Keep one silent crew figure and one robot as background cameos only.
   const crew = [
     person(0x3d6ea8),
-    person(0xc45a6a),
-    person(0xd8d0c4),
     person(0x8aa0b8, true),
-    person(0x9aa8b4, true),
-    person(0xb8c0c8, true),
   ];
-  const posts = [0.8, 14.5, 56.4, 28.5, 84.2, 140.5];
+  const posts = [14.5, 84.2];
   crew.forEach((figure, i) => {
     figure.position.set(posts[i], 0, 1.6);
     figure.name = figure.userData.robot ? "robot" : "crew";

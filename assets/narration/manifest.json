@@ -1,0 +1,106 @@
+[
+  {
+    "id": "stage1_brief",
+    "file": "assets/narration/stage1_brief.mp3",
+    "text": "Mission one. Cislunar Survey. Fly around to the Moon's far side, scan the far-side relay, and collect the mission data pod.",
+    "seconds": 10.03,
+    "bytes": 60428,
+    "voice": "en-GB-RyanNeural"
+  },
+  {
+    "id": "stage1_radio",
+    "file": "assets/narration/stage1_radio.mp3",
+    "text": "The far side never faces Earth. Round the Moon and find the relay beacon.",
+    "seconds": 6.14,
+    "bytes": 37100,
+    "voice": "en-GB-RyanNeural"
+  },
+  {
+    "id": "stage2_brief",
+    "file": "assets/narration/stage2_brief.mp3",
+    "text": "Mission two. Red Frontier. Circle behind Phobos, retrieve the lost Mars telemetry pod, and log the thin atmosphere.",
+    "seconds": 9.74,
+    "bytes": 58700,
+    "voice": "en-GB-RyanNeural"
+  },
+  {
+    "id": "stage2_radio",
+    "file": "assets/narration/stage2_radio.mp3",
+    "text": "Phobos laps Mars so fast it rises in the west. The telemetry pod is behind it.",
+    "seconds": 6.91,
+    "bytes": 41708,
+    "voice": "en-GB-RyanNeural"
+  },
+  {
+    "id": "stage3_brief",
+    "file": "assets/narration/stage3_brief.mp3",
+    "text": "Mission three. Jovian Siege. Skim Europa's ridge, locate the landing beacon, and log the ocean under the ice.",
+    "seconds": 9.26,
+    "bytes": 55820,
+    "voice": "en-GB-RyanNeural"
+  },
+  {
+    "id": "stage3_radio",
+    "file": "assets/narration/stage3_radio.mp3",
+    "text": "Tidal heating keeps an ocean under Europa's ice. Skim the ridge and mark the beacon.",
+    "seconds": 6.62,
+    "bytes": 39980,
+    "voice": "en-GB-RyanNeural"
+  },
+  {
+    "id": "stage4_brief",
+    "file": "assets/narration/stage4_brief.mp3",
+    "text": "Mission four. Ringward Patrol. Deliver power cells to the Saturn ring relay and log the Roche limit.",
+    "seconds": 8.3,
+    "bytes": 50060,
+    "voice": "en-GB-RyanNeural"
+  },
+  {
+    "id": "stage4_radio",
+    "file": "assets/narration/stage4_radio.mp3",
+    "text": "The rings orbit inside the Roche region. Carry the power cells to the relay.",
+    "seconds": 5.98,
+    "bytes": 36092,
+    "voice": "en-GB-RyanNeural"
+  },
+  {
+    "id": "loyalty_battle",
+    "file": "assets/narration/loyalty_battle.mp3",
+    "text": "When the dreadnought closes in, nobody aboard fights alone. Every soul on this ship, crew, medics, technicians and robots alike, would give their own life to save any other.",
+    "seconds": 11.71,
+    "bytes": 70508,
+    "voice": "en-GB-RyanNeural"
+  },
+  {
+    "id": "loyalty_rescue",
+    "file": "assets/narration/loyalty_rescue.mp3",
+    "text": "That is the bond of this crew. From the bridge to the hangar deck, each of them would give their life for any other, and they bring everyone home.",
+    "seconds": 8.83,
+    "bytes": 53228,
+    "voice": "en-GB-RyanNeural"
+  },
+  {
+    "id": "stage_clear",
+    "file": "assets/narration/stage_clear.mp3",
+    "text": "Sector clear. The ship holds together, and the next leg of the journey is waiting.",
+    "seconds": 6.14,
+    "bytes": 37100,
+    "voice": "en-GB-RyanNeural"
+  },
+  {
+    "id": "mars_ambush",
+    "file": "assets/narration/mars_ambush.mp3",
+    "text": "Mars Ambush. The colony is under attack. Descend, hold the settlement, and bring the colonists through.",
+    "seconds": 8.5,
+    "bytes": 51212,
+    "voice": "en-GB-RyanNeural"
+  },
+  {
+    "id": "mars_orbit",
+    "file": "assets/narration/mars_orbit.mp3",
+    "text": "Mars orbit reached. Phobos and Deimos are holding steady. Circle behind Phobos and retrieve the lost Mars telemetry pod.",
+    "seconds": 9.86,
+    "bytes": 59420,
+    "voice": "en-GB-RyanNeural"
+  }
+]

@@ -9,6 +9,7 @@ import { GALAXIES, galaxyById } from "./galaxies.js";
 import { CITIES } from "./cities.js";
 import { createRenderer } from "./render.js";
 import { createAudio } from "./audio.js";
+import { createNarrator } from "./narrator.js";
 import { createNet, apiBase } from "./net.js";
 import { SHIP_COLORS, SHIP_CLASSES, HULL_PATTERNS, TRAIL_COLORS, colorById, sanitizeHullColor, sanitizePattern, sanitizeTrail } from "./ships.js";
 import { createNav } from "./nav.js";
@@ -22,6 +23,7 @@ let canvas = document.getElementById("game");
 const renderer = createRenderer(canvas);
 if (renderer.canvas) canvas = renderer.canvas;
 const audio = createAudio();
+const narrator = createNarrator();
 const net = createNet();
 const nav = createNav();
 if (typeof window !== 'undefined') window.__v15Nav = nav;
@@ -721,6 +723,7 @@ function updateRadioToast(text) {
 
   if (clean && clean !== lastRadioText) {
     lastRadioText = clean;
+    narrator.onRadio(clean);
     radioChangedAt = now;
     // Fade on a wall-clock timer as well as on frame updates, so the toast still
     // dismisses ~5 s after it appears even if rendering is stalled or very slow.
@@ -1129,6 +1132,7 @@ function updateHud(state, id) {
   }
   if (state.cruise) route.textContent += "  ·  SUPER-CRUISE";
   updateRadioToast(state.briefing || state.radio || "");
+  narrator.onState(state);
   const warp = document.getElementById("hud-warp");
   if (state.phase === "warp") {
     warp.classList.remove("hidden");
@@ -2775,6 +2779,7 @@ window.__vrPauseMainRender = (paused) => { if (paused) suspendMainRenderForMars(
 async function launchMarsAmbush() {
   if (marsAmbushMission || marsAmbushLoading) return;
   marsAmbushLoading = true;
+  narrator.onMarsAmbush();
   suspendMainRenderForMars();
   const root = document.getElementById("mars-ambush-root");
   try {
